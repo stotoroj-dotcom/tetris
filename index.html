@@ -1,0 +1,3349 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="TETRIS EFFECT: RUS" />
+  <meta name="theme-color" content="#03050c" />
+  <title>TETRIS EFFECT: COSMIC RUS</title>
+  <style>
+    :root {
+      --bg-deep: #03050c;
+      --panel-bg: rgba(8, 12, 28, 0.85);
+      --panel-border: rgba(110, 225, 255, 0.36);
+      --accent-cyan: #38f2ff;
+      --accent-magenta: #ff4fd8;
+      --accent-gold: #ffd452;
+      --text-main: #f4f8ff;
+      --text-dim: #92a8d1;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      overscroll-behavior: none;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Segoe UI", Roboto, sans-serif;
+    }
+
+    /* Fullscreen Cosmic Midnight Nebula, Parallax Starfield & Unclipped Vortex Canvas */
+    #bgCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    /* Portrait App Shell (No Bottom Virtual Buttons, No Hold Box) */
+    #appShell {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 500px;
+      height: 100%;
+      height: 100dvh;
+      margin: 0 auto;
+      padding: calc(var(--safe-top) + 8px) 10px calc(var(--safe-bottom) + 10px) 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    /* Compact Top HUD Bar */
+    .top-hud {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr auto auto;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 10px;
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 16px;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.65), inset 0 0 14px rgba(56, 242, 255, 0.12);
+      flex-shrink: 0;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 4px;
+      text-align: center;
+    }
+
+    .stat-box {
+      padding: 3px 4px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.045);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .stat-label {
+      font-size: 9px;
+      font-weight: 800;
+      color: var(--text-dim);
+      letter-spacing: 0.5px;
+      white-space: nowrap;
+    }
+
+    .stat-val {
+      font-variant-numeric: tabular-nums;
+      font-size: 15px;
+      font-weight: 900;
+      color: var(--text-main);
+      text-shadow: 0 0 10px rgba(56, 242, 255, 0.55);
+      margin-top: 1px;
+    }
+
+    .stat-val.gold {
+      color: var(--accent-gold);
+      text-shadow: 0 0 10px rgba(255, 212, 82, 0.55);
+    }
+
+    /* Compact NEXT Piece Preview Box */
+    .next-hud-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 3px 8px;
+      border-radius: 11px;
+      background: rgba(4, 7, 18, 0.94);
+      border: 1px solid rgba(56, 242, 255, 0.42);
+      box-shadow: inset 0 0 10px rgba(56, 242, 255, 0.14);
+    }
+
+    .next-hud-label {
+      font-size: 8px;
+      font-weight: 800;
+      color: var(--accent-cyan);
+      letter-spacing: 0.7px;
+      margin-bottom: 2px;
+    }
+
+    #nextCanvas {
+      width: 58px;
+      height: 38px;
+      display: block;
+    }
+
+    /* Compact Top Right Utility Buttons */
+    .hud-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .icon-btn {
+      width: 34px;
+      height: 28px;
+      border-radius: 9px;
+      border: 1px solid rgba(120, 220, 255, 0.42);
+      background: rgba(18, 26, 56, 0.92);
+      color: var(--text-main);
+      font-size: 13px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.92);
+      background: rgba(56, 242, 255, 0.32);
+    }
+
+    /* Maximized Direct-Touch Playfield Container */
+    .board-stage {
+      flex: 1;
+      width: 100%;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    .board-frame {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 4px;
+      border-radius: 18px;
+      background: linear-gradient(155deg, rgba(56, 242, 255, 0.78), rgba(255, 79, 216, 0.62), rgba(255, 212, 82, 0.68));
+      box-shadow: 0 0 34px rgba(56, 242, 255, 0.28), 0 16px 40px rgba(0, 0, 0, 0.85);
+      transition: box-shadow 0.18s ease, filter 0.18s ease;
+    }
+
+    .board-frame.prism-bloom {
+      box-shadow: 0 0 64px rgba(56, 242, 255, 0.98), 0 0 100px rgba(255, 79, 216, 0.85);
+      filter: brightness(1.26);
+    }
+
+    #boardCanvas {
+      display: block;
+      border-radius: 14px;
+      background: #030612;
+      touch-action: none;
+    }
+
+    /* Subtle Gesture Legend Pill */
+    .gesture-hint-bar {
+      flex-shrink: 0;
+      font-size: 11px;
+      font-weight: 700;
+      color: #c2d4f7;
+      background: rgba(8, 12, 28, 0.78);
+      border: 1px solid rgba(110, 225, 255, 0.24);
+      padding: 5px 12px;
+      border-radius: 999px;
+      letter-spacing: 0.2px;
+      text-align: center;
+    }
+
+    .gesture-hint-bar span {
+      color: var(--accent-cyan);
+    }
+
+    /* Floating Action Callout Layer over Board */
+    #calloutLayer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: visible;
+      border-radius: 14px;
+    }
+
+    .callout-text {
+      font-weight: 900;
+      font-size: 24px;
+      letter-spacing: 1px;
+      color: #ffffff;
+      text-shadow: 0 0 14px var(--accent-cyan), 0 0 32px var(--accent-magenta), 0 0 48px #ffffff;
+      animation: floatUpFade 1.05s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      text-align: center;
+      padding: 0 10px;
+      white-space: nowrap;
+    }
+
+    @keyframes floatUpFade {
+      0% { opacity: 0; transform: translateY(18px) scale(0.75); }
+      18% { opacity: 1; transform: translateY(0px) scale(1.16); }
+      78% { opacity: 1; transform: translateY(-24px) scale(1.02); }
+      100% { opacity: 0; transform: translateY(-42px) scale(0.95); }
+    }
+
+    /* Fullscreen Modals (Start, Pause, Stage Clear, Game Over) */
+    .overlay-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: rgba(3, 5, 12, 0.86);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      transition: opacity 0.2s ease;
+    }
+
+    .overlay-modal.hidden {
+      display: none !important;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 380px;
+      background: linear-gradient(165deg, rgba(14, 21, 52, 0.97), rgba(6, 10, 26, 0.99));
+      border: 1.5px solid rgba(90, 228, 255, 0.52);
+      border-radius: 24px;
+      padding: 22px 18px;
+      text-align: center;
+      box-shadow: 0 0 42px rgba(56, 242, 255, 0.32), 0 20px 50px rgba(0, 0, 0, 0.9);
+    }
+
+    #startCard {
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .retro-badge {
+      display: inline-block;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.8px;
+      color: var(--accent-gold);
+      background: rgba(255, 212, 82, 0.16);
+      border: 1px solid rgba(255, 212, 82, 0.5);
+      padding: 5px 11px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+
+    .game-title {
+      font-size: 26px;
+      font-weight: 900;
+      line-height: 1.15;
+      letter-spacing: 0.6px;
+      background: linear-gradient(90deg, #38f2ff, #ffffff, #ff4fd8);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 6px;
+    }
+
+    .game-subtitle {
+      font-size: 12px;
+      color: var(--text-dim);
+      margin-bottom: 14px;
+    }
+
+    .best-pill {
+      display: inline-block;
+      font-variant-numeric: tabular-nums;
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--accent-gold);
+      background: rgba(255, 212, 82, 0.12);
+      border: 1px solid rgba(255, 212, 82, 0.38);
+      padding: 5px 14px;
+      border-radius: 12px;
+      margin-bottom: 14px;
+    }
+
+    .gesture-guide {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      text-align: left;
+      margin-bottom: 16px;
+    }
+
+    .guide-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(255, 255, 255, 0.055);
+      border: 1px solid rgba(120, 220, 255, 0.22);
+      border-radius: 12px;
+      padding: 9px 12px;
+    }
+
+    .guide-icon {
+      font-size: 18px;
+      width: 28px;
+      text-align: center;
+      flex-shrink: 0;
+    }
+
+    .guide-row strong {
+      display: block;
+      font-size: 12px;
+      color: var(--accent-cyan);
+    }
+
+    .guide-row span {
+      font-size: 11px;
+      color: #d2dff7;
+    }
+
+    .primary-cta {
+      width: 100%;
+      padding: 16px 16px;
+      border-radius: 16px;
+      border: none;
+      background: linear-gradient(90deg, #24d8ff, #9b5cff, #ff4fd8);
+      color: #ffffff;
+      font-size: 16px;
+      font-weight: 900;
+      letter-spacing: 0.6px;
+      box-shadow: 0 0 24px rgba(56, 242, 255, 0.58);
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .primary-cta:active {
+      transform: scale(0.97);
+    }
+
+    .secondary-btn {
+      width: 100%;
+      padding: 14px;
+      border-radius: 14px;
+      border: 1px solid rgba(120, 220, 255, 0.38);
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    /* Russian Stage Clear Intermission */
+    #stageClearOverlay {
+      background: radial-gradient(circle at center, rgba(32, 14, 60, 0.9), rgba(3, 5, 12, 0.96));
+    }
+
+    #stageClearCanvas {
+      width: 100%;
+      height: 196px;
+      border-radius: 16px;
+      background: #0b1033;
+      border: 2px solid rgba(255, 212, 82, 0.75);
+      box-shadow: 0 0 28px rgba(255, 195, 65, 0.3);
+      margin: 10px 0 12px 0;
+      display: block;
+    }
+
+    .stage-title-pixel {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 20px;
+      font-weight: 900;
+      color: var(--accent-gold);
+      text-shadow: 0 0 14px rgba(255, 212, 82, 0.85);
+      line-height: 1.35;
+    }
+
+    .stage-bonus-text {
+      font-size: 13px;
+      font-weight: 800;
+      color: #7ef9ff;
+    }
+
+    .gameover-stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin: 14px 0 16px 0;
+    }
+
+    .go-box {
+      background: rgba(255, 255, 255, 0.055);
+      border-radius: 12px;
+      padding: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .go-box .lbl {
+      font-size: 10px;
+      color: var(--text-dim);
+    }
+
+    .go-box .val {
+      font-variant-numeric: tabular-nums;
+      font-size: 18px;
+      font-weight: 900;
+      color: var(--accent-gold);
+      margin-top: 2px;
+    }
+  </style>
+</head>
+<body>
+  <!-- Fullscreen Cosmic Midnight Nebula, Parallax Starfield & Unclipped Vortex Canvas -->
+  <canvas id="bgCanvas"></canvas>
+
+  <!-- Main Portrait App Shell -->
+  <div id="appShell">
+    <!-- Top Compact HUD -->
+    <header class="top-hud" id="topHud">
+      <div class="stats-grid">
+        <div class="stat-box">
+          <span class="stat-label">STAGE</span>
+          <span class="stat-val" id="hudStage">1</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">LINES</span>
+          <span class="stat-val" id="hudLines">0</span>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">SCORE</span>
+          <span class="stat-val gold" id="hudScore">0</span>
+        </div>
+      </div>
+
+      <!-- Classic Next Piece Preview -->
+      <div class="next-hud-box">
+        <span class="next-hud-label">NEXT</span>
+        <canvas id="nextCanvas"></canvas>
+      </div>
+
+      <!-- Compact Mute & Pause Icons -->
+      <div class="hud-actions">
+        <button type="button" class="icon-btn" id="btnMute" aria-label="사운드 토글">🔊</button>
+        <button type="button" class="icon-btn" id="btnPause" aria-label="일시정지">⏸</button>
+      </div>
+    </header>
+
+    <!-- Maximized 10x20 Direct-Touch Playfield -->
+    <main class="board-stage" id="boardTouchArea">
+      <div class="board-frame" id="boardFrame">
+        <canvas id="boardCanvas"></canvas>
+        <div id="calloutLayer"></div>
+      </div>
+    </main>
+
+    <!-- Minimal Gesture Legend -->
+    <div class="gesture-hint-bar" id="gestureHintBar">
+      <span>탭</span>: 시계방향 회전 · <span>좌우 드래그</span>: 이동 · <span>아래로 드래그/플릭</span>: 잔상 드롭
+    </div>
+  </div>
+
+  <!-- Start Modal (Entire Card Tappable for Instant iPhone Start) -->
+  <div class="overlay-modal" id="startOverlay">
+    <div class="modal-card" id="startCard">
+      <div class="retro-badge">1984 MOSCOW × TETRIS EFFECT</div>
+      <h1 class="game-title">TETRIS EFFECT<br>COSMIC RUS</h1>
+      <p class="game-subtitle">클래식 8비트 사운드 & 발광 네온 테트로미노 연출</p>
+      <div class="best-pill" id="startBestLabel">BEST SCORE: 0</div>
+
+      <div class="gesture-guide">
+        <div class="guide-row">
+          <div class="guide-icon">👆</div>
+          <div>
+            <strong>화면 / 블록 탭 (Tap)</strong>
+            <span>블록을 시계방향(↻)으로 즉시 회전</span>
+          </div>
+        </div>
+        <div class="guide-row">
+          <div class="guide-icon">↔️</div>
+          <div>
+            <strong>좌우 터치 드래그 (Drag Left/Right)</strong>
+            <span>손가락 움직임에 맞춰 블록 좌우 이동</span>
+          </div>
+        </div>
+        <div class="guide-row">
+          <div class="guide-icon">⬇️</div>
+          <div>
+            <strong>아래로 끌어내리기 / 플릭 (Pull / Flick Down)</strong>
+            <span>실루엣 잔상(Afterimage) 궤적과 함께 소프트/하드 드롭</span>
+          </div>
+        </div>
+      </div>
+
+      <button type="button" class="primary-cta" id="btnStartGame">START GAME · 터치하여 시작</button>
+    </div>
+  </div>
+
+  <!-- Pause Modal -->
+  <div class="overlay-modal hidden" id="pauseOverlay">
+    <div class="modal-card">
+      <div class="retro-badge">PAUSED</div>
+      <h2 class="game-title" style="font-size:22px; margin-bottom:8px;">일시정지</h2>
+      <p class="game-subtitle">게임을 계속하려면 아래 버튼을 누르세요</p>
+      <div style="display:flex; flex-direction:column; gap:10px;">
+        <button type="button" class="primary-cta" id="btnResumeGame">RESUME · 계속하기</button>
+        <button type="button" class="secondary-btn" id="btnRestartFromPause">RESTART · 처음부터 다시 시작</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Russian Stage Clear Celebration Modal -->
+  <div class="overlay-modal hidden" id="stageClearOverlay">
+    <div class="modal-card" style="border-color: rgba(255, 212, 82, 0.85);">
+      <div class="retro-badge">ПОЗДРАВЛЯЕМ! CONGRATULATIONS!</div>
+      <div class="stage-title-pixel" id="stageClearHeading">STAGE 1<br>CLEAR!</div>
+      <canvas id="stageClearCanvas"></canvas>
+      <div class="stage-bonus-text" id="stageBonusLabel">STAGE CLEAR BONUS +1,000 PTS</div>
+      <div style="font-size:11px; color:#c5d4f2; margin-top:4px;">다음 스테이지의 새로운 테마와 멜로디가 시작됩니다!</div>
+    </div>
+  </div>
+
+  <!-- Game Over Modal -->
+  <div class="overlay-modal hidden" id="gameOverOverlay">
+    <div class="modal-card">
+      <div class="retro-badge">GAME OVER</div>
+      <h2 class="game-title" style="font-size:24px;">게임 종료</h2>
+      <p class="game-subtitle" id="newRecordMsg">최고 기록에 도전하세요!</p>
+
+      <div class="gameover-stats">
+        <div class="go-box">
+          <div class="lbl">최종 점수 SCORE</div>
+          <div class="val" id="goScore">0</div>
+        </div>
+        <div class="go-box">
+          <div class="lbl">최고 기록 BEST</div>
+          <div class="val" id="goBest">0</div>
+        </div>
+        <div class="go-box">
+          <div class="lbl">도달 스테이지 STAGE</div>
+          <div class="val" id="goStage">1</div>
+        </div>
+        <div class="go-box">
+          <div class="lbl">클리어 라인 LINES</div>
+          <div class="val" id="goLines">0</div>
+        </div>
+      </div>
+
+      <button type="button" class="primary-cta" id="btnPlayAgain">PLAY AGAIN · 다시 플레이</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /**
+       * ============================================================================
+       * 1. iOS-SAFE CUSTOM ROUNDED RECTANGLE HELPER (Replaces ctx.roundRect)
+       * ============================================================================
+       */
+      function drawRoundRect(targetCtx, x, y, w, h, r) {
+        var rad = Math.max(0, Math.min(r, w * 0.5, h * 0.5));
+        targetCtx.beginPath();
+        targetCtx.moveTo(x + rad, y);
+        targetCtx.arcTo(x + w, y, x + w, y + h, rad);
+        targetCtx.arcTo(x + w, y + h, x, y + h, rad);
+        targetCtx.arcTo(x, y + h, x, y, rad);
+        targetCtx.arcTo(x, y, x + w, y, rad);
+        targetCtx.closePath();
+      }
+
+      /**
+       * ============================================================================
+       * 2. STAGE COSMIC MIDNIGHT PALETTES & MUSICAL SCALES
+       * ============================================================================
+       */
+      var STAGE_THEMES = [
+        {
+          skyTop: '#03050c',
+          skyMid: '#080e20',
+          aurora1: 'rgba(56, 242, 255, 0.24)',
+          aurora2: 'rgba(255, 79, 216, 0.20)',
+          gridLine: 'rgba(120, 170, 255, 0.08)',
+          scale: [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25, 783.99, 880.00]
+        },
+        {
+          skyTop: '#070414',
+          skyMid: '#180b32',
+          aurora1: 'rgba(255, 92, 184, 0.24)',
+          aurora2: 'rgba(255, 196, 64, 0.20)',
+          gridLine: 'rgba(200, 130, 255, 0.08)',
+          scale: [293.66, 329.63, 349.23, 440.00, 493.88, 587.33, 659.25, 698.46, 880.00, 987.77]
+        },
+        {
+          skyTop: '#030b14',
+          skyMid: '#071f30',
+          aurora1: 'rgba(64, 255, 192, 0.24)',
+          aurora2: 'rgba(56, 182, 255, 0.20)',
+          gridLine: 'rgba(100, 220, 220, 0.08)',
+          scale: [220.00, 261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 587.33, 659.25, 783.99]
+        },
+        {
+          skyTop: '#0d0510',
+          skyMid: '#240c1d',
+          aurora1: 'rgba(255, 200, 65, 0.22)',
+          aurora2: 'rgba(255, 72, 110, 0.22)',
+          gridLine: 'rgba(255, 175, 120, 0.08)',
+          scale: [329.63, 392.00, 440.00, 493.88, 587.33, 659.25, 783.99, 880.00, 987.77, 1174.66]
+        },
+        {
+          skyTop: '#040512',
+          skyMid: '#0f133b',
+          aurora1: 'rgba(130, 110, 255, 0.24)',
+          aurora2: 'rgba(56, 242, 255, 0.22)',
+          gridLine: 'rgba(140, 150, 255, 0.09)',
+          scale: [261.63, 311.13, 349.23, 392.00, 466.16, 523.25, 622.25, 698.46, 783.99, 932.33]
+        }
+      ];
+
+      /**
+       * ============================================================================
+       * 3. 100% NON-BLOCKING WEB AUDIO SYNTHESIZER
+       *    - UNCHANGED Classic 8-bit Korobeiniki BGM & Russian Stage Clear Fanfare
+       *    - EXACT Classic Game Boy / NES Tetris SFX Tone + "One Drop" Modern Polish
+       * ============================================================================
+       */
+      function CosmicRussianAudio() {
+        this.ctx = null;
+        this.masterGain = null;
+        this.bgmGain = null;
+        this.sfxBus = null;
+        this.isMuted = false;
+        this.isUnlocked = false;
+        this.bgmTimer = null;
+        this.bgmStep = 0;
+        this.isPlayingBgm = false;
+        this.isStageClearPlaying = false;
+        this.currentStage = 1;
+        this.pulseEnergy = 0;
+      }
+
+      CosmicRussianAudio.prototype.unlock = function () {
+        try {
+          if (!this.ctx) {
+            var AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return;
+            this.ctx = new AudioCtx();
+
+            this.masterGain = this.ctx.createGain();
+            this.masterGain.gain.value = this.isMuted ? 0 : 0.84;
+            this.masterGain.connect(this.ctx.destination);
+
+            // Classic Chiptune BGM Channel (Unchanged)
+            this.bgmGain = this.ctx.createGain();
+            this.bgmGain.gain.value = 0.28;
+            this.bgmGain.connect(this.masterGain);
+
+            // Clean & Transparent SFX Bus:
+            // sfxBus -> Dry (100%) + Subtle Stereo Room Delay (15% wet @ 2400Hz LP) -> Compressor -> Master
+            var finalSfxDest = this.masterGain;
+            if (typeof this.ctx.createDynamicsCompressor === 'function') {
+              var comp = this.ctx.createDynamicsCompressor();
+              comp.threshold.value = -12;
+              comp.knee.value = 14;
+              comp.ratio.value = 3.5;
+              comp.attack.value = 0.003;
+              comp.release.value = 0.18;
+              comp.connect(this.masterGain);
+              finalSfxDest = comp;
+            }
+
+            this.sfxBus = this.ctx.createGain();
+            this.sfxBus.gain.value = 0.92;
+
+            var dryGain = this.ctx.createGain();
+            dryGain.gain.value = 1.0;
+            this.sfxBus.connect(dryGain);
+            dryGain.connect(finalSfxDest);
+
+            // Subtle Stereo Room Reflection ("One Drop" Spatial Polish: 15% wet, 2400Hz LP)
+            var roomSend = this.ctx.createGain();
+            roomSend.gain.value = 0.15;
+            this.sfxBus.connect(roomSend);
+
+            var delayL = this.ctx.createDelay(1.0);
+            var delayR = this.ctx.createDelay(1.0);
+            delayL.delayTime.value = 0.135;
+            delayR.delayTime.value = 0.185;
+
+            var fbL = this.ctx.createGain();
+            var fbR = this.ctx.createGain();
+            fbL.gain.value = 0.22;
+            fbR.gain.value = 0.22;
+
+            var lpL = this.ctx.createBiquadFilter();
+            var lpR = this.ctx.createBiquadFilter();
+            lpL.type = 'lowpass';
+            lpR.type = 'lowpass';
+            lpL.frequency.value = 2400;
+            lpR.frequency.value = 2400;
+
+            var wetGain = this.ctx.createGain();
+            wetGain.gain.value = 1.0;
+
+            roomSend.connect(delayL);
+            roomSend.connect(delayR);
+
+            delayL.connect(lpL);
+            lpL.connect(fbL);
+            fbL.connect(delayR);
+
+            delayR.connect(lpR);
+            lpR.connect(fbR);
+            fbR.connect(delayL);
+
+            if (typeof this.ctx.createStereoPanner === 'function') {
+              var panL = this.ctx.createStereoPanner();
+              var panR = this.ctx.createStereoPanner();
+              panL.pan.value = -0.52;
+              panR.pan.value = 0.52;
+              lpL.connect(panL);
+              lpR.connect(panR);
+              panL.connect(wetGain);
+              panR.connect(wetGain);
+            } else {
+              lpL.connect(wetGain);
+              lpR.connect(wetGain);
+            }
+
+            wetGain.connect(finalSfxDest);
+          }
+
+          if (this.ctx && this.ctx.state === 'suspended' && typeof this.ctx.resume === 'function') {
+            this.ctx.resume().catch(function () {});
+          }
+
+          if (!this.isUnlocked && this.ctx) {
+            var buf = this.ctx.createBuffer(1, 1, 22050);
+            var src = this.ctx.createBufferSource();
+            src.buffer = buf;
+            src.connect(this.ctx.destination);
+            src.start(0);
+            this.isUnlocked = true;
+          }
+        } catch (e) {
+          // Non-blocking fallback if audio is restricted
+        }
+      };
+
+      CosmicRussianAudio.prototype.toggleMute = function () {
+        this.unlock();
+        this.isMuted = !this.isMuted;
+        try {
+          if (this.masterGain && this.ctx) {
+            this.masterGain.gain.setTargetAtTime(this.isMuted ? 0 : 0.84, this.ctx.currentTime, 0.03);
+          }
+        } catch (e) {}
+        return this.isMuted;
+      };
+
+      CosmicRussianAudio.prototype.playTone = function (freq, duration, type, gainVal, dest, delay, slideTo, pan) {
+        if (!this.ctx || this.isMuted) return;
+        try {
+          var dly = delay || 0;
+          var now = this.ctx.currentTime + dly;
+          var osc = this.ctx.createOscillator();
+          var gain = this.ctx.createGain();
+
+          osc.type = type || 'sine';
+          osc.frequency.setValueAtTime(freq, now);
+          if (slideTo) {
+            osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), now + duration);
+          }
+
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.linearRampToValueAtTime(gainVal || 0.16, now + 0.005);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+          osc.connect(gain);
+
+          var target = dest || this.sfxBus || this.masterGain;
+          if (pan && typeof this.ctx.createStereoPanner === 'function') {
+            var panner = this.ctx.createStereoPanner();
+            panner.pan.setValueAtTime(Math.max(-1, Math.min(1, pan)), now);
+            gain.connect(panner);
+            panner.connect(target);
+          } else {
+            gain.connect(target);
+          }
+
+          osc.start(now);
+          osc.stop(now + duration + 0.025);
+        } catch (e) {}
+      };
+
+      CosmicRussianAudio.prototype.playFilteredNoise = function (duration, cutoffFreq, gainVal, delay, endCutoffFreq) {
+        if (!this.ctx || this.isMuted) return;
+        try {
+          var dly = delay || 0;
+          var now = this.ctx.currentTime + dly;
+          var sampleRate = this.ctx.sampleRate;
+          var frameCount = Math.max(1, Math.floor(sampleRate * duration));
+          var buffer = this.ctx.createBuffer(1, frameCount, sampleRate);
+          var data = buffer.getChannelData(0);
+          for (var i = 0; i < frameCount; i++) {
+            data[i] = Math.random() * 2 - 1;
+          }
+
+          var noise = this.ctx.createBufferSource();
+          noise.buffer = buffer;
+
+          var filter = this.ctx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.Q.value = 0.9;
+          filter.frequency.setValueAtTime(cutoffFreq || 1800, now);
+          filter.frequency.exponentialRampToValueAtTime(Math.max(80, endCutoffFreq || 220), now + duration);
+
+          var gain = this.ctx.createGain();
+          gain.gain.setValueAtTime(gainVal || 0.14, now);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+          noise.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.sfxBus || this.masterGain);
+
+          noise.start(now);
+          noise.stop(now + duration + 0.02);
+        } catch (e) {}
+      };
+
+      // Horizontal Move SFX: Ultra-clean classic Game Boy movement tick (F4 349.2Hz square blip for 18ms)
+      CosmicRussianAudio.prototype.playMove = function (colIndex) {
+        this.unlock();
+        var col = typeof colIndex === 'number' ? colIndex : 5;
+        var pan = ((col - 5) / 5) * 0.28;
+        this.playTone(349.23, 0.018, 'square', 0.045, this.sfxBus, 0, null, pan);
+        this.pulseEnergy = Math.min(1, this.pulseEnergy + 0.12);
+      };
+
+      // Rotation SFX:
+      // - Classic Core (85%): Authentic GB Tetris 2-step square chirp B4 (493.88Hz, 28ms) -> E5 (659.25Hz, 42ms)
+      // - One Drop of Modern (15%): Subtle warm triangle sub-octave cushion (B3 -> E4 @ 0.04 gain)
+      CosmicRussianAudio.prototype.playRotate = function () {
+        this.unlock();
+        // Classic 8-bit square core (exact GB pitch & snappy timing)
+        this.playTone(493.88, 0.028, 'square', 0.15, this.sfxBus, 0, null, 0);
+        this.playTone(659.25, 0.042, 'square', 0.16, this.sfxBus, 0.026, null, 0);
+
+        // One drop of modern warmth: gentle triangle sub-octave cushion
+        this.playTone(246.94, 0.032, 'triangle', 0.04, this.sfxBus, 0, null, -0.12);
+        this.playTone(329.63, 0.052, 'triangle', 0.04, this.sfxBus, 0.026, null, 0.12);
+
+        this.pulseEnergy = Math.min(1, this.pulseEnergy + 0.24);
+      };
+
+      // Soft Drop Step SFX: Crisp classic Game Boy step tick (C4 261.6Hz triangle pulse for 16ms)
+      CosmicRussianAudio.prototype.playSoftDrop = function () {
+        this.unlock();
+        this.playTone(261.63, 0.016, 'triangle', 0.035, this.sfxBus, 0, null, 0);
+      };
+
+      // Hard Drop SFX:
+      // - Classic Core: Iconic GB/NES drop-lock thud (B2 123.5Hz -> E2 82.4Hz square+triangle punch over 68ms + 8-bit gated noise thump)
+      // - One Drop of Modern: Tight sub-bass punch (78Hz -> 42Hz, 85ms decay, 0.11 gain)
+      CosmicRussianAudio.prototype.playHardDrop = function () {
+        this.unlock();
+        // Classic 8-bit square + triangle drop-lock thud (B2 -> E2)
+        this.playTone(123.47, 0.068, 'square', 0.14, this.sfxBus, 0, 82.41, 0);
+        this.playTone(123.47, 0.072, 'triangle', 0.18, this.sfxBus, 0, 82.41, 0);
+        // Classic 8-bit gated noise percussive thump
+        this.playFilteredNoise(0.055, 1100, 0.16, 0, 160);
+
+        // One drop of modern low-end weight: tight sub-bass punch (78Hz -> 42Hz)
+        this.playTone(78, 0.085, 'sine', 0.11, this.sfxBus, 0, 42, 0);
+        this.pulseEnergy = 0.92;
+      };
+
+      // Natural / Soft-Drop Landing SFX (playLand):
+      // - Classic Core: Tight square + triangle pulse dropping A2 (110Hz) -> E2 (82.4Hz) over 55ms + 32ms chip-noise click
+      // - One Drop of Modern: Subtle warm 55Hz sub-cushion (0.06 gain)
+      CosmicRussianAudio.prototype.playLand = function () {
+        this.unlock();
+        // Classic GB piece-lock thud (A2 -> E2)
+        this.playTone(110.00, 0.055, 'square', 0.11, this.sfxBus, 0, 82.41, 0);
+        this.playTone(110.00, 0.060, 'triangle', 0.15, this.sfxBus, 0, 82.41, 0);
+        // Short 32ms low-pass filtered chip-noise percussive click
+        this.playFilteredNoise(0.032, 1400, 0.12, 0, 260);
+
+        // One drop of modern tactile phone feedback: subtle warm 55Hz sub-cushion
+        this.playTone(55, 0.070, 'sine', 0.06, this.sfxBus, 0, 44, 0);
+      };
+
+      // Line Clear SFX (1-3 lines & 4-line TETRIS):
+      // - Exact Classic Game Boy Tetris square-wave pitch sequences & 8-bit noise sweep
+      // - One Drop of Modern (15%): Warm triangle bass root + translucent sine harmonic halo blooming gently
+      CosmicRussianAudio.prototype.playLineClear = function (lines, combo) {
+        this.unlock();
+        var isTetris = lines === 4;
+
+        if (isTetris) {
+          // 1) Classic Core: Exact 7-note GB Tetris fanfare arpeggio
+          //    G4 (392.00) -> C5 (523.25) -> E5 (659.25) -> G5 (783.99) -> E5 (659.25) -> G5 (783.99) -> C6 (1046.50)
+          var tetrisNotes = [
+            { freq: 392.00, t: 0.000, dur: 0.062 }, // G4
+            { freq: 523.25, t: 0.058, dur: 0.062 }, // C5
+            { freq: 659.25, t: 0.116, dur: 0.062 }, // E5
+            { freq: 783.99, t: 0.174, dur: 0.105 }, // G5
+            { freq: 659.25, t: 0.275, dur: 0.065 }, // E5
+            { freq: 783.99, t: 0.335, dur: 0.085 }, // G5
+            { freq: 1046.50, t: 0.415, dur: 0.240 } // C6
+          ];
+
+          for (var i = 0; i < tetrisNotes.length; i++) {
+            var n = tetrisNotes[i];
+            this.playTone(n.freq, n.dur, 'square', 0.16, this.sfxBus, n.t, null, 0);
+          }
+
+          // Classic gated chip-noise burst dissolving the 4 lines
+          this.playFilteredNoise(0.28, 2800, 0.15, 0.01, 320);
+
+          // 2) One Drop of Modern (15%): Warm triangle bass root (G2 -> C3) + delicate sine harmonic halo (E5 + G5 + C6)
+          this.playTone(98.00, 0.26, 'triangle', 0.08, this.sfxBus, 0.00, null, 0);
+          this.playTone(130.81, 0.52, 'triangle', 0.08, this.sfxBus, 0.22, null, 0);
+
+          this.playTone(659.25, 0.56, 'sine', 0.035, this.sfxBus, 0.36, null, -0.35);
+          this.playTone(783.99, 0.58, 'sine', 0.035, this.sfxBus, 0.39, null, 0.35);
+          this.playTone(1046.50, 0.62, 'sine', 0.038, this.sfxBus, 0.42, null, 0);
+
+          this.pulseEnergy = 1.0;
+        } else {
+          // 1) Classic Core: Exact 4-note GB Tetris line-clear square melody (~62ms per note)
+          //    G5 (783.99) -> E5 (659.25) -> G5 (783.99) -> C6 (1046.50)
+          var lineNotes = [
+            { freq: 783.99, t: 0.000, dur: 0.062 }, // G5
+            { freq: 659.25, t: 0.060, dur: 0.062 }, // E5
+            { freq: 783.99, t: 0.120, dur: 0.062 }, // G5
+            { freq: 1046.50, t: 0.180, dur: 0.175 } // C6
+          ];
+
+          for (var j = 0; j < lineNotes.length; j++) {
+            var ln = lineNotes[j];
+            this.playTone(ln.freq, ln.dur, 'square', 0.155, this.sfxBus, ln.t, null, 0);
+          }
+
+          // Classic crisp 8-bit noise sweep dissolving the cleared blocks
+          this.playFilteredNoise(0.20, 2400, 0.13, 0.01, 280);
+
+          // 2) One Drop of Modern (15%): Warm triangle bass root (C3) + translucent sine harmonic halo (E5 + G5 + C6)
+          this.playTone(130.81, 0.38, 'triangle', 0.08, this.sfxBus, 0.02, null, 0);
+
+          this.playTone(659.25, 0.42, 'sine', 0.032, this.sfxBus, 0.17, null, -0.32);
+          this.playTone(783.99, 0.44, 'sine', 0.032, this.sfxBus, 0.19, null, 0.32);
+          this.playTone(1046.50, 0.48, 'sine', 0.035, this.sfxBus, 0.21, null, 0);
+
+          this.pulseEnergy = Math.min(1, 0.65 + lines * 0.12);
+        }
+      };
+
+      CosmicRussianAudio.prototype.toggleMute = function () {
+        this.unlock();
+        this.isMuted = !this.isMuted;
+        try {
+          if (this.masterGain && this.ctx) {
+            this.masterGain.gain.setTargetAtTime(this.isMuted ? 0 : 0.82, this.ctx.currentTime, 0.03);
+          }
+        } catch (e) {}
+        return this.isMuted;
+      };
+
+      CosmicRussianAudio.prototype.playTone = function (freq, duration, type, gainVal, dest, delay, slideTo, pan) {
+        if (!this.ctx || this.isMuted) return;
+        try {
+          var dly = delay || 0;
+          var now = this.ctx.currentTime + dly;
+          var osc = this.ctx.createOscillator();
+          var gain = this.ctx.createGain();
+
+          osc.type = type || 'sine';
+          osc.frequency.setValueAtTime(freq, now);
+          if (slideTo) {
+            osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), now + duration);
+          }
+
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.linearRampToValueAtTime(gainVal || 0.2, now + 0.01);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+          osc.connect(gain);
+
+          var target = dest || this.sfxBus || this.masterGain;
+          if (pan && typeof this.ctx.createStereoPanner === 'function') {
+            var panner = this.ctx.createStereoPanner();
+            panner.pan.setValueAtTime(Math.max(-1, Math.min(1, pan)), now);
+            gain.connect(panner);
+            panner.connect(target);
+          } else {
+            gain.connect(target);
+          }
+
+          osc.start(now);
+          osc.stop(now + duration + 0.03);
+        } catch (e) {}
+      };
+
+      // Warm Low-Passed Analog Synth-Brass Pad Voice (Cutoff <= 2200Hz)
+      CosmicRussianAudio.prototype.playWarmAnalogPad = function (freq, duration, gainVal, delay, pan, cutoffHz) {
+        if (!this.ctx || this.isMuted) return;
+        try {
+          var dly = delay || 0;
+          var now = this.ctx.currentTime + dly;
+          var osc1 = this.ctx.createOscillator();
+          var osc2 = this.ctx.createOscillator();
+          var filter = this.ctx.createBiquadFilter();
+          var gain = this.ctx.createGain();
+
+          osc1.type = 'sawtooth';
+          osc2.type = 'triangle';
+          osc1.frequency.setValueAtTime(freq * 0.996, now);
+          osc2.frequency.setValueAtTime(freq * 1.004, now);
+
+          var maxCut = cutoffHz || 2200;
+          filter.type = 'lowpass';
+          filter.Q.value = 1.1;
+          filter.frequency.setValueAtTime(Math.min(maxCut, freq * 3.8), now);
+          filter.frequency.exponentialRampToValueAtTime(Math.max(280, freq * 1.35), now + duration);
+
+          var gVal = gainVal || 0.13;
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.linearRampToValueAtTime(gVal, now + 0.035);
+          gain.gain.setValueAtTime(gVal * 0.85, now + duration * 0.48);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+          osc1.connect(filter);
+          osc2.connect(filter);
+          filter.connect(gain);
+
+          var target = this.sfxBus || this.masterGain;
+          if (pan && typeof this.ctx.createStereoPanner === 'function') {
+            var panner = this.ctx.createStereoPanner();
+            panner.pan.setValueAtTime(Math.max(-1, Math.min(1, pan)), now);
+            gain.connect(panner);
+            panner.connect(target);
+          } else {
+            gain.connect(target);
+          }
+
+          osc1.start(now);
+          osc2.start(now);
+          osc1.stop(now + duration + 0.04);
+          osc2.stop(now + duration + 0.04);
+        } catch (e) {}
+      };
+
+      CosmicRussianAudio.prototype.playFilteredNoise = function (duration, cutoffFreq, gainVal, delay) {
+        if (!this.ctx || this.isMuted) return;
+        try {
+          var dly = delay || 0;
+          var now = this.ctx.currentTime + dly;
+          var sampleRate = this.ctx.sampleRate;
+          var frameCount = Math.max(1, Math.floor(sampleRate * duration));
+          var buffer = this.ctx.createBuffer(1, frameCount, sampleRate);
+          var data = buffer.getChannelData(0);
+          for (var i = 0; i < frameCount; i++) {
+            data[i] = Math.random() * 2 - 1;
+          }
+
+          var noise = this.ctx.createBufferSource();
+          noise.buffer = buffer;
+
+          var filter = this.ctx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.Q.value = 1.4;
+          filter.frequency.setValueAtTime(cutoffFreq || 600, now);
+          filter.frequency.exponentialRampToValueAtTime(110, now + duration);
+
+          var gain = this.ctx.createGain();
+          gain.gain.setValueAtTime(gainVal || 0.22, now);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+          noise.connect(filter);
+          filter.connect(gain);
+          gain.connect(this.sfxBus || this.masterGain);
+
+          noise.start(now);
+          noise.stop(now + duration + 0.02);
+        } catch (e) {}
+      };
+
+      // Move SFX: Classic GB low-mid square blip (F3 -> C4) + tactile sub-thump (95Hz -> 55Hz)
+      CosmicRussianAudio.prototype.playMove = function (colIndex) {
+        this.unlock();
+        var col = typeof colIndex === 'number' ? colIndex : 5;
+        var pan = ((col - 5) / 5) * 0.45;
+        // Classic GB low-mid square blip: F3 (174.61Hz) -> C4 (261.63Hz)
+        this.playTone(174.61, 0.026, 'square', 0.12, this.sfxBus, 0, null, pan);
+        this.playTone(261.63, 0.042, 'square', 0.13, this.sfxBus, 0.020, null, pan);
+        // Tactile sub-thump: 95Hz -> 55Hz sine
+        this.playTone(95, 0.068, 'sine', 0.28, this.sfxBus, 0, 55, pan * 0.5);
+        this.pulseEnergy = Math.min(1, this.pulseEnergy + 0.14);
+      };
+
+      // Rotate SFX: Classic GB ascending 2-step motif (B3+B4 -> E4+E5 dual-octave pulse)
+      // + warm low-mid triangle body (180Hz -> 260Hz) + warm stereo room tail
+      CosmicRussianAudio.prototype.playRotate = function () {
+        this.unlock();
+        var b3 = 246.94, b4 = 493.88;
+        var e4 = 329.63, e5 = 659.25;
+
+        // Dual-octave classic square pulse (grounded lower octave + classic upper octave)
+        this.playTone(b3, 0.036, 'square', 0.14, this.sfxBus, 0, null, -0.18);
+        this.playTone(b4, 0.036, 'square', 0.10, this.sfxBus, 0, null, 0.18);
+
+        this.playTone(e4, 0.072, 'square', 0.16, this.sfxBus, 0.030, null, 0.18);
+        this.playTone(e5, 0.072, 'square', 0.12, this.sfxBus, 0.030, null, -0.18);
+
+        // Warm low-mid triangle body (180Hz -> 260Hz)
+        this.playTone(180, 0.14, 'triangle', 0.24, this.sfxBus, 0, 260, 0);
+        this.playTone(92, 0.11, 'sine', 0.22, this.sfxBus, 0, 62, 0);
+
+        this.pulseEnergy = Math.min(1, this.pulseEnergy + 0.28);
+      };
+
+      // Soft Drop SFX: Crisp low-mid wooden/digital pulse (130Hz -> 75Hz) per row
+      CosmicRussianAudio.prototype.playSoftDrop = function () {
+        this.unlock();
+        this.playTone(130, 0.055, 'triangle', 0.24, this.sfxBus, 0, 75, 0);
+        this.playTone(196, 0.035, 'square', 0.08, this.sfxBus, 0, 130.81, 0);
+      };
+
+      // Hard Drop SFX: Heavy sub-bass drop (150Hz -> 36Hz) + classic NES downward square sweep (G4 -> G2)
+      // + low-pass filtered noise thud (600Hz cutoff)
+      CosmicRussianAudio.prototype.playHardDrop = function () {
+        this.unlock();
+        // Heavy sub-bass boom (150Hz -> 36Hz)
+        this.playTone(150, 0.28, 'sine', 0.56, this.sfxBus, 0, 36, 0);
+        // Classic NES downward square sweep (G4 392Hz -> G2 98Hz)
+        this.playTone(392.00, 0.16, 'square', 0.18, this.sfxBus, 0, 98.00, 0);
+        // Low-pass filtered noise thud (600Hz cutoff)
+        this.playFilteredNoise(0.18, 600, 0.30, 0.01);
+        // Warm low-mid chord weight
+        this.playWarmAnalogPad(130.81, 0.26, 0.14, 0.01, -0.25, 1400);
+        this.playWarmAnalogPad(196.00, 0.26, 0.12, 0.015, 0.25, 1400);
+        this.pulseEnergy = 1.0;
+      };
+
+      // Lock SFX: Tactile lock thump (110Hz -> 48Hz)
+      CosmicRussianAudio.prototype.playLock = function () {
+        this.unlock();
+        this.playTone(110, 0.13, 'sine', 0.32, this.sfxBus, 0, 48, 0);
+        this.playTone(164.81, 0.08, 'triangle', 0.14, this.sfxBus, 0, 82.41, 0);
+      };
+
+      // Line Clear SFX (1-3 lines & 4-line TETRIS): Weighty classic GB motifs + heavy sub-bass + warm analog synth-brass
+      CosmicRussianAudio.prototype.playLineClear = function (lines, combo) {
+        this.unlock();
+        var cVal = typeof combo === 'number' ? combo : 0;
+        var comboSemitones = Math.min(Math.max(0, cVal), 4);
+        var pitchRatio = Math.pow(2, comboSemitones / 12);
+        var isTetris = lines === 4;
+
+        if (isTetris) {
+          // 1) Deep sub-bass drop (55Hz -> 32Hz) + weighty filtered noise sweep
+          this.playTone(55 * pitchRatio, 0.95, 'sine', 0.62, this.sfxBus, 0, 32, 0);
+          this.playTone(110 * pitchRatio, 0.65, 'triangle', 0.30, this.sfxBus, 0, 55, 0);
+          this.playFilteredNoise(0.45, 1400, 0.28, 0);
+
+          // 2) Classic Triumphant TETRIS Fanfare:
+          //    G3+G4 -> C4+C5 -> E4+E5 -> G4+G5 -> E4+E5 -> G4+G5 -> C5+C6
+          var tetrisMotif = [
+            { low: 196.00, high: 392.00, t: 0.00, dur: 0.078, pan: -0.30 }, // G3+G4
+            { low: 261.63, high: 523.25, t: 0.07, dur: 0.078, pan: -0.18 }, // C4+C5
+            { low: 329.63, high: 659.25, t: 0.14, dur: 0.078, pan:  0.00 }, // E4+E5
+            { low: 392.00, high: 783.99, t: 0.21, dur: 0.140, pan:  0.22 }, // G4+G5
+            { low: 329.63, high: 659.25, t: 0.34, dur: 0.088, pan: -0.15 }, // E4+E5
+            { low: 392.00, high: 783.99, t: 0.42, dur: 0.120, pan:  0.18 }, // G4+G5
+            { low: 523.25, high: 1046.50, t: 0.53, dur: 0.52, pan:  0.00 }  // C5+C6
+          ];
+
+          for (var m = 0; m < tetrisMotif.length; m++) {
+            var step = tetrisMotif[m];
+            var fLow = step.low * pitchRatio;
+            var fHigh = step.high * pitchRatio;
+            // Weighty lower-octave classic square pulse
+            this.playTone(fLow, step.dur * 1.15, 'square', 0.17, this.sfxBus, step.t, null, step.pan);
+            // Upper-octave classic square doubling
+            this.playTone(fHigh, step.dur * 1.05, 'square', 0.12, this.sfxBus, step.t, null, -step.pan);
+            // Warm analog triangle body
+            this.playTone(fLow, step.dur * 1.35, 'triangle', 0.18, this.sfxBus, step.t, null, 0);
+          }
+
+          // 3) 8-Voice Warm Analog Major 13th Chord Swell (Low-passed at 2200Hz)
+          var major13Chord = [130.81, 196.00, 246.94, 293.66, 329.63, 392.00, 440.00, 523.25];
+          for (var s = 0; s < major13Chord.length; s++) {
+            var padFreq = major13Chord[s] * pitchRatio;
+            var sPan = ((s / (major13Chord.length - 1)) - 0.5) * 1.4;
+            this.playWarmAnalogPad(padFreq, 1.25, 0.115, 0.03 + s * 0.02, sPan, 2200);
+          }
+
+          this.pulseEnergy = 1.0;
+        } else {
+          // 1) Heavy sub-bass boom (65Hz -> 38Hz) + deep filtered noise sweep
+          this.playTone(65 * pitchRatio, 0.58, 'sine', 0.52, this.sfxBus, 0, 38, 0);
+          this.playFilteredNoise(0.26, 1100, 0.22, 0);
+
+          // 2) Classic Game Boy Line-Clear Pitch Motif:
+          //    G4+G5 -> E4+E5 -> G4+G5 -> C5+C6 (dual-octave pulse)
+          var lineMotif = [
+            { low: 392.00, high: 783.99, t: 0.00, dur: 0.072, pan: -0.30 },  // G4+G5
+            { low: 329.63, high: 659.25, t: 0.065, dur: 0.072, pan: 0.30 },  // E4+E5
+            { low: 392.00, high: 783.99, t: 0.13, dur: 0.080, pan: -0.22 },  // G4+G5
+            { low: 523.25, high: 1046.50, t: 0.20, dur: 0.36, pan: 0.12 }    // C5+C6
+          ];
+
+          for (var lm = 0; lm < lineMotif.length; lm++) {
+            var item = lineMotif[lm];
+            var lLow = item.low * pitchRatio;
+            var lHigh = item.high * pitchRatio;
+            this.playTone(lLow, item.dur * 1.15, 'square', 0.16, this.sfxBus, item.t, null, item.pan);
+            this.playTone(lHigh, item.dur * 1.05, 'square', 0.11, this.sfxBus, item.t, null, -item.pan);
+            this.playTone(lLow, item.dur * 1.35, 'triangle', 0.16, this.sfxBus, item.t, null, 0);
+          }
+
+          // 3) Warm Low-Passed (2200Hz) Major 9th / Lydian Analog Synth-Brass Chord Swell
+          var chordSets = {
+            1: [130.81, 261.63, 392.00, 493.88, 587.33],
+            2: [130.81, 261.63, 329.63, 392.00, 493.88, 587.33],
+            3: [130.81, 261.63, 392.00, 493.88, 587.33, 739.99, 880.00]
+          };
+          var padNotes = chordSets[lines] || chordSets[1];
+          for (var p = 0; p < padNotes.length; p++) {
+            var pFreq = padNotes[p] * pitchRatio;
+            var pPan = ((p / Math.max(1, padNotes.length - 1)) - 0.5) * 1.25;
+            this.playWarmAnalogPad(pFreq, 0.82, 0.115, p * 0.018, pPan, 2200);
+          }
+
+          this.pulseEnergy = Math.min(1, 0.68 + lines * 0.14);
+        }
+      };
+
+      CosmicRussianAudio.prototype.playGameOver = function () {
+        this.unlock();
+        this.stopBgm();
+        var notes = [440, 415.3, 392, 349.23, 329.63, 261.63];
+        for (var idx = 0; idx < notes.length; idx++) {
+          this.playTone(notes[idx], 0.34, 'sawtooth', 0.14, this.sfxBus, idx * 0.16, null, 0);
+          this.playTone(notes[idx] * 0.5, 0.38, 'triangle', 0.22, this.sfxBus, idx * 0.16, null, 0);
+        }
+      };
+
+      // UNCHANGED Classic Russian Stage Clear Victory Fanfare
+      CosmicRussianAudio.prototype.playRussianStageClearFanfare = function () {
+        this.unlock();
+        this.isStageClearPlaying = true;
+        this.stopBgm();
+
+        var step = 0.112;
+        var melody = [
+          [76, 1, 52], [76, 1, 0], [72, 1, 57], [76, 1, 0],
+          [79, 2, 52], [76, 2, 57],
+          [74, 1, 50], [74, 1, 0], [71, 1, 55], [74, 1, 0],
+          [77, 2, 50], [74, 2, 55],
+          [72, 1, 48], [71, 1, 0], [69, 1, 52], [71, 1, 0],
+          [72, 1, 57], [74, 1, 0], [76, 1, 52], [79, 1, 0],
+          [81, 2, 57], [79, 1, 52], [76, 1, 0],
+          [81, 5, 45]
+        ];
+
+        var midiToFreq = function (m) {
+          return 440 * Math.pow(2, (m - 69) / 12);
+        };
+        var cursor = 0;
+
+        for (var i = 0; i < melody.length; i++) {
+          var m = melody[i][0];
+          var dur = melody[i][1];
+          var bass = melody[i][2];
+          var t = cursor * step;
+          var d = dur * step * 0.90;
+          if (m > 0) {
+            this.playTone(midiToFreq(m), d, 'square', 0.14, this.masterGain, t, null, 0);
+            this.playTone(midiToFreq(m - 12), d * 0.95, 'square', 0.08, this.masterGain, t, null, 0);
+          }
+          if (bass > 0) {
+            this.playTone(midiToFreq(bass), step * 1.45, 'triangle', 0.24, this.masterGain, t, null, 0);
+          }
+          cursor += dur;
+        }
+      };
+
+      // UNCHANGED Classic 8-bit Korobeiniki BGM
+      CosmicRussianAudio.prototype.startBgm = function (stage) {
+        this.unlock();
+        var st = stage || 1;
+        this.currentStage = st;
+        this.isStageClearPlaying = false;
+        if (this.bgmTimer) clearInterval(this.bgmTimer);
+        this.isPlayingBgm = true;
+
+        var korobeiniki = [
+          76, 0, 71, 72, 74, 0, 72, 71,
+          69, 0, 69, 72, 76, 0, 74, 72,
+          71, 0, 71, 72, 74, 0, 76, 0,
+          72, 0, 69, 0, 69, 0, 0, 0,
+          0, 74, 0, 77, 81, 0, 79, 77,
+          76, 0, 0, 72, 76, 0, 74, 72,
+          71, 0, 71, 72, 74, 0, 76, 0,
+          72, 0, 69, 0, 69, 0, 0, 0
+        ];
+
+        var bassLine = [
+          52, 0, 64, 0, 52, 0, 64, 0,
+          45, 0, 57, 0, 45, 0, 57, 0,
+          44, 0, 56, 0, 52, 0, 64, 0,
+          45, 0, 57, 0, 45, 52, 57, 0,
+          50, 0, 62, 0, 50, 0, 62, 0,
+          48, 0, 60, 0, 48, 0, 60, 0,
+          52, 0, 64, 0, 52, 0, 64, 0,
+          45, 0, 57, 0, 45, 0, 0, 0
+        ];
+
+        var midiToFreq = function (m) {
+          return 440 * Math.pow(2, (m - 69) / 12);
+        };
+        var tempoMs = Math.max(125, 175 - (st - 1) * 7);
+        var self = this;
+
+        this.bgmTimer = setInterval(function () {
+          if (!self.isPlayingBgm || self.isMuted || self.isStageClearPlaying || !self.ctx || self.ctx.state !== 'running') {
+            return;
+          }
+          var idx = self.bgmStep % korobeiniki.length;
+          var mNote = korobeiniki[idx];
+          var bNote = bassLine[idx];
+
+          if (mNote > 0) {
+            self.playTone(midiToFreq(mNote), 0.22, 'square', 0.14, self.bgmGain, 0, null, 0);
+          }
+
+          if (bNote > 0) {
+            self.playTone(midiToFreq(bNote), 0.22, 'triangle', 0.26, self.bgmGain, 0, null, 0);
+            if (idx % 8 === 0) {
+              self.pulseEnergy = Math.min(1, self.pulseEnergy + 0.34);
+            }
+          }
+
+          self.bgmStep++;
+        }, tempoMs);
+      };
+
+      CosmicRussianAudio.prototype.stopBgm = function () {
+        this.isPlayingBgm = false;
+        if (this.bgmTimer) {
+          clearInterval(this.bgmTimer);
+          this.bgmTimer = null;
+        }
+      };
+
+      var audio = new CosmicRussianAudio();
+
+      /**
+       * ============================================================================
+       * 4. TETROMINO BIOLUMINESCENT PALETTES & SRS WALL KICKS
+       * ============================================================================
+       */
+      var COLS = 10;
+      var ROWS = 20;
+      var HIDDEN_ROWS = 2;
+
+      var TETROMINOES = {
+        I: {
+          color: '#00e5ff',
+          glow: '#66f7ff',
+          core: '#e0ffff',
+          dark: '#04384a',
+          matrix: [
+            [0, 0, 0, 0],
+            [1, 1, 1, 1],
+            [0, 0, 0, 0],
+            [0, 0, 0, 0]
+          ]
+        },
+        J: {
+          color: '#3b7aff',
+          glow: '#7aa6ff',
+          core: '#e0ebff',
+          dark: '#0e1f5c',
+          matrix: [
+            [1, 0, 0],
+            [1, 1, 1],
+            [0, 0, 0]
+          ]
+        },
+        L: {
+          color: '#ff9119',
+          glow: '#ffba66',
+          core: '#fff0db',
+          dark: '#592904',
+          matrix: [
+            [0, 0, 1],
+            [1, 1, 1],
+            [0, 0, 0]
+          ]
+        },
+        O: {
+          color: '#ffd919',
+          glow: '#ffeb75',
+          core: '#fffce0',
+          dark: '#5c4904',
+          matrix: [
+            [1, 1],
+            [1, 1]
+          ]
+        },
+        S: {
+          color: '#19f27a',
+          glow: '#6effab',
+          core: '#e0ffed',
+          dark: '#064f25',
+          matrix: [
+            [0, 1, 1],
+            [1, 1, 0],
+            [0, 0, 0]
+          ]
+        },
+        T: {
+          color: '#d438ff',
+          glow: '#e88aff',
+          core: '#fae6ff',
+          dark: '#45095c',
+          matrix: [
+            [0, 1, 0],
+            [1, 1, 1],
+            [0, 0, 0]
+          ]
+        },
+        Z: {
+          color: '#ff2e55',
+          glow: '#ff7a93',
+          core: '#ffe0e6',
+          dark: '#590819',
+          matrix: [
+            [1, 1, 0],
+            [0, 1, 1],
+            [0, 0, 0]
+          ]
+        }
+      };
+
+      var JLSTZ_KICKS = {
+        '0>1': [[0, 0], [-1, 0], [-1, -1], [0, 2], [-1, 2]],
+        '1>2': [[0, 0], [1, 0], [1, 1], [0, -2], [1, -2]],
+        '2>3': [[0, 0], [1, 0], [1, -1], [0, 2], [1, 2]],
+        '3>0': [[0, 0], [-1, 0], [-1, 1], [0, -2], [-1, -2]]
+      };
+
+      var I_KICKS = {
+        '0>1': [[0, 0], [-2, 0], [1, 0], [-2, 1], [1, -2]],
+        '1>2': [[0, 0], [-1, 0], [2, 0], [-1, -2], [2, 1]],
+        '2>3': [[0, 0], [2, 0], [-1, 0], [2, -1], [-1, 2]],
+        '3>0': [[0, 0], [1, 0], [-2, 0], [1, 2], [-2, -1]]
+      };
+
+      /**
+       * ============================================================================
+       * 5. COSMIC MIDNIGHT BACKGROUND, PARALLAX STARS & VORTEX PARTICLES
+       * ============================================================================
+       */
+      var bgCanvas = document.getElementById('bgCanvas');
+      var bgCtx = bgCanvas.getContext('2d');
+      var stars = [];
+      for (var sIdx = 0; sIdx < 120; sIdx++) {
+        var layer = (sIdx % 3) + 1;
+        stars.push({
+          x: Math.random(),
+          y: Math.random(),
+          r: layer * 0.55 + Math.random() * 0.6,
+          speed: layer * 0.00011 + 0.00005,
+          twinkle: Math.random() * Math.PI * 2
+        });
+      }
+
+      var cosmicParticles = [];
+      var cosmicShockwaves = [];
+      var cosmicWarpBoost = 0;
+
+      function getSafeViewport() {
+        var vw = Math.max(window.innerWidth || document.documentElement.clientWidth || 375, 280);
+        var vh = Math.max(window.innerHeight || document.documentElement.clientHeight || 667, 480);
+        return { vw: vw, vh: vh };
+      }
+
+      function resizeBgCanvas() {
+        var vp = getSafeViewport();
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        bgCanvas.width = vp.vw * dpr;
+        bgCanvas.height = vp.vh * dpr;
+        bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      function spawnCosmicLineClearBurst(screenX, screenY, primaryColor, glowColor, isTetris) {
+        var count = isTetris ? 12 : 9;
+        for (var i = 0; i < count; i++) {
+          var angle = Math.random() * Math.PI * 2;
+          var speed = (Math.random() * 4.5 + 1.4) * (isTetris ? 1.45 : 1.1);
+          var isShard = i % 3 === 0;
+          cosmicParticles.push({
+            x: screenX,
+            y: screenY,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - (Math.random() * 2.2 + 1.0),
+            size: isShard ? Math.random() * 5 + 3 : Math.random() * 4.2 + 2.0,
+            color: i % 2 === 0 ? glowColor : primaryColor,
+            isShard: isShard,
+            rot: Math.random() * Math.PI * 2,
+            vRot: (Math.random() - 0.5) * 0.25,
+            swirlPhase: Math.random() * Math.PI * 2,
+            swirlFreq: Math.random() * 4.5 + 2.5,
+            life: 1.0,
+            decay: Math.random() * 0.014 + 0.011
+          });
+        }
+      }
+
+      function renderCosmicBackground(timeMs, dt, stage) {
+        var vp = getSafeViewport();
+        var w = vp.vw;
+        var h = vp.vh;
+        if (bgCanvas.width === 0 || bgCanvas.height === 0) {
+          resizeBgCanvas();
+        }
+
+        var theme = STAGE_THEMES[(stage - 1) % STAGE_THEMES.length];
+        var t = timeMs * 0.001;
+        audio.pulseEnergy *= 0.93;
+        cosmicWarpBoost *= 0.94;
+        var pulse = Math.min(1.4, audio.pulseEnergy + cosmicWarpBoost);
+
+        // Deep Cosmic Midnight Gradient (#03050c -> #080e20)
+        var skyGrad = bgCtx.createLinearGradient(0, 0, 0, h);
+        skyGrad.addColorStop(0, theme.skyTop);
+        skyGrad.addColorStop(0.55, theme.skyMid);
+        skyGrad.addColorStop(1, '#03050c');
+        bgCtx.fillStyle = skyGrad;
+        bgCtx.fillRect(0, 0, w, h);
+
+        // Subtle Nebula Waves
+        for (var wave = 0; wave < 2; wave++) {
+          bgCtx.beginPath();
+          var baseY = h * (0.28 + wave * 0.25);
+          bgCtx.moveTo(0, h);
+          for (var x = 0; x <= w; x += 22) {
+            var yOffset =
+              Math.sin(x * 0.006 + t * (0.85 + wave * 0.35) + wave) * (34 + pulse * 44) +
+              Math.cos(x * 0.013 - t * 0.65) * 18;
+            bgCtx.lineTo(x, baseY + yOffset);
+          }
+          bgCtx.lineTo(w, h);
+          bgCtx.closePath();
+
+          var aurGrad = bgCtx.createLinearGradient(0, baseY - 70, 0, baseY + 150);
+          aurGrad.addColorStop(0, wave === 0 ? theme.aurora1 : theme.aurora2);
+          aurGrad.addColorStop(1, 'rgba(3, 5, 12, 0)');
+          bgCtx.fillStyle = aurGrad;
+          bgCtx.fill();
+        }
+
+        // Parallax Starfield with Warp Streaks
+        for (var i = 0; i < stars.length; i++) {
+          var s = stars[i];
+          var speedMult = 1 + pulse * 9;
+          s.y -= s.speed * speedMult;
+          if (s.y < 0) {
+            s.y = 1;
+            s.x = Math.random();
+          }
+          var sx = s.x * w;
+          var sy = s.y * h;
+          var alpha = 0.32 + 0.55 * Math.sin(t * 2.2 + s.twinkle) + pulse * 0.25;
+          bgCtx.fillStyle = 'rgba(225, 244, 255, ' + Math.min(1, Math.max(0.1, alpha)) + ')';
+          if (cosmicWarpBoost > 0.15) {
+            bgCtx.fillRect(sx - s.r * 0.5, sy, s.r, s.r * (2 + cosmicWarpBoost * 16));
+          } else {
+            bgCtx.beginPath();
+            bgCtx.arc(sx, sy, s.r * (1 + pulse * 0.35), 0, Math.PI * 2);
+            bgCtx.fill();
+          }
+        }
+
+        // Additive Screen-Wide Shockwaves & Swirling Vortex Particles
+        bgCtx.save();
+        bgCtx.globalCompositeOperation = 'lighter';
+
+        for (var j = cosmicShockwaves.length - 1; j >= 0; j--) {
+          var sw = cosmicShockwaves[j];
+          sw.radius += dt * sw.speed;
+          sw.life -= dt * 1.45;
+          if (sw.life <= 0) {
+            cosmicShockwaves.splice(j, 1);
+            continue;
+          }
+          bgCtx.strokeStyle = sw.color;
+          bgCtx.globalAlpha = sw.life * 0.65;
+          bgCtx.lineWidth = sw.lineWidth * sw.life;
+          bgCtx.beginPath();
+          bgCtx.arc(sw.x, sw.y, sw.radius, 0, Math.PI * 2);
+          bgCtx.stroke();
+        }
+
+        for (var k = cosmicParticles.length - 1; k >= 0; k--) {
+          var pt = cosmicParticles[k];
+          var curlX = Math.sin(t * pt.swirlFreq + pt.swirlPhase) * 1.45;
+          pt.vx = pt.vx * 0.96 + curlX * 0.08;
+          pt.vy = pt.vy * 0.96 - 0.09;
+          pt.x += pt.vx;
+          pt.y += pt.vy;
+          pt.rot += pt.vRot;
+          pt.life -= pt.decay;
+
+          if (pt.life <= 0) {
+            cosmicParticles.splice(k, 1);
+            continue;
+          }
+
+          bgCtx.save();
+          bgCtx.fillStyle = pt.color;
+          if (pt.isShard) {
+            bgCtx.globalAlpha = Math.min(1, pt.life * 1.15);
+            bgCtx.translate(pt.x, pt.y);
+            bgCtx.rotate(pt.rot);
+            bgCtx.beginPath();
+            bgCtx.moveTo(0, -pt.size);
+            bgCtx.lineTo(pt.size * 0.65, 0);
+            bgCtx.lineTo(0, pt.size);
+            bgCtx.lineTo(-pt.size * 0.65, 0);
+            bgCtx.closePath();
+            bgCtx.fill();
+          } else {
+            bgCtx.beginPath();
+            bgCtx.arc(pt.x, pt.y, pt.size * 1.8, 0, Math.PI * 2);
+            bgCtx.globalAlpha = pt.life * 0.25;
+            bgCtx.fill();
+
+            bgCtx.beginPath();
+            bgCtx.arc(pt.x, pt.y, pt.size * 0.75, 0, Math.PI * 2);
+            bgCtx.globalAlpha = Math.min(1, pt.life * 1.2);
+            bgCtx.fill();
+          }
+          bgCtx.restore();
+        }
+
+        bgCtx.restore();
+      }
+
+      /**
+       * ============================================================================
+       * 6. CLASSIC TETRIS STAGE-CLEAR THEATER CURTAIN & COSSACK DANCE CELEBRATION
+       * ============================================================================
+       */
+      var stageClearCanvas = document.getElementById('stageClearCanvas');
+      var scCtx = stageClearCanvas.getContext('2d');
+      var stageClearAnimId = null;
+
+      function startStageClearVisuals(totalDurationMs) {
+        var duration = totalDurationMs || 3900;
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var rect = stageClearCanvas.getBoundingClientRect();
+        var w = rect.width || 330;
+        var h = rect.height || 196;
+        stageClearCanvas.width = w * dpr;
+        stageClearCanvas.height = h * dpr;
+        scCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        var startTime = performance.now();
+        var fireworks = [];
+        var fwColors = ['#38f2ff', '#ff4fd8', '#ffd452', '#36f58c', '#ff7b47'];
+        for (var f = 0; f < 5; f++) {
+          fireworks.push({
+            x: w * (0.18 + f * 0.16),
+            y: h * (0.20 + (f % 2) * 0.11),
+            phase: f * 1.15,
+            color: fwColors[f]
+          });
+        }
+
+        var drawCossackDancer = function (dx, groundY, t, phaseOffset, shirtColor, hatColor) {
+          var beat = t * 9.5 + phaseOffset;
+          var hop = Math.abs(Math.sin(beat)) * 8;
+          var kickDir = Math.sin(beat) >= 0 ? 1 : -1;
+          var dy = groundY - 3 - hop;
+
+          scCtx.strokeStyle = '#ff3b5c';
+          scCtx.lineWidth = 3.6;
+          scCtx.lineCap = 'round';
+          scCtx.beginPath();
+          scCtx.moveTo(dx, dy - 10);
+          scCtx.lineTo(dx + kickDir * 14, dy - 5);
+          scCtx.moveTo(dx, dy - 10);
+          scCtx.lineTo(dx - kickDir * 4, dy);
+          scCtx.stroke();
+
+          scCtx.fillStyle = '#ffffff';
+          scCtx.fillRect(dx + kickDir * 13 - 2, dy - 7, 4, 3);
+
+          scCtx.fillStyle = shirtColor;
+          scCtx.fillRect(dx - 6.5, dy - 23, 13, 13);
+          scCtx.strokeStyle = '#ffd452';
+          scCtx.lineWidth = 1.2;
+          scCtx.strokeRect(dx - 6.5, dy - 23, 13, 13);
+
+          scCtx.strokeStyle = '#ffffff';
+          scCtx.lineWidth = 2.6;
+          scCtx.beginPath();
+          scCtx.moveTo(dx - 8.5, dy - 17);
+          scCtx.lineTo(dx + 8.5, dy - 17);
+          scCtx.stroke();
+
+          scCtx.fillStyle = '#ffe0bd';
+          scCtx.beginPath();
+          scCtx.arc(dx, dy - 27.5, 4.4, 0, Math.PI * 2);
+          scCtx.fill();
+
+          scCtx.fillStyle = hatColor;
+          drawRoundRect(scCtx, dx - 6, dy - 35.5, 12, 6, 2);
+          scCtx.fill();
+        };
+
+        var drawBalalaikaPlayer = function (bx, groundY, t) {
+          var strum = Math.sin(t * 16);
+          var bob = Math.abs(Math.sin(t * 4.75)) * 3;
+          var by = groundY - 3 - bob;
+
+          scCtx.strokeStyle = '#38f2ff';
+          scCtx.lineWidth = 3.2;
+          scCtx.beginPath();
+          scCtx.moveTo(bx - 3, by - 11);
+          scCtx.lineTo(bx - 4, by);
+          scCtx.moveTo(bx + 3, by - 11);
+          scCtx.lineTo(bx + 4, by);
+          scCtx.stroke();
+
+          scCtx.fillStyle = '#ff4fd8';
+          scCtx.fillRect(bx - 6, by - 23, 12, 12);
+
+          scCtx.fillStyle = '#ffd452';
+          scCtx.beginPath();
+          scCtx.moveTo(bx - 6, by - 14);
+          scCtx.lineTo(bx + 5, by - 20);
+          scCtx.lineTo(bx + 3, by - 11);
+          scCtx.closePath();
+          scCtx.fill();
+
+          scCtx.strokeStyle = '#fff5cc';
+          scCtx.lineWidth = 1.8;
+          scCtx.beginPath();
+          scCtx.moveTo(bx + 4, by - 16);
+          scCtx.lineTo(bx + 13, by - 22 + strum * 1.5);
+          scCtx.stroke();
+
+          scCtx.fillStyle = '#ffe0bd';
+          scCtx.beginPath();
+          scCtx.arc(bx, by - 27.5, 4.2, 0, Math.PI * 2);
+          scCtx.fill();
+          scCtx.fillStyle = '#ffffff';
+          scCtx.fillRect(bx - 5.5, by - 34.5, 11, 5);
+        };
+
+        var renderScene = function (now) {
+          var elapsed = now - startTime;
+          var t = now * 0.001;
+          scCtx.clearRect(0, 0, w, h);
+
+          var grad = scCtx.createLinearGradient(0, 0, 0, h);
+          grad.addColorStop(0, '#070b24');
+          grad.addColorStop(0.68, '#1e1047');
+          grad.addColorStop(1, '#2d123d');
+          scCtx.fillStyle = grad;
+          scCtx.fillRect(0, 0, w, h);
+
+          for (var s = 0; s < 18; s++) {
+            var sx = ((s * 67) % Math.max(40, w - 20)) + 10;
+            var sy = ((s * 31) % 72) + 12;
+            scCtx.fillStyle = (Math.floor(t * 4 + s) % 2 === 0) ? '#ffffff' : '#ffd452';
+            scCtx.fillRect(sx, sy, 2, 2);
+          }
+
+          for (var fwIdx = 0; fwIdx < fireworks.length; fwIdx++) {
+            var fw = fireworks[fwIdx];
+            var cycle = (t * 1.35 + fw.phase) % 2.0;
+            if (cycle < 1.3) {
+              var radius = cycle * 38;
+              var alpha = 1 - cycle / 1.3;
+              scCtx.strokeStyle = fw.color;
+              scCtx.globalAlpha = alpha;
+              scCtx.lineWidth = 2;
+              for (var a = 0; a < 12; a++) {
+                var ang = (a / 12) * Math.PI * 2;
+                scCtx.beginPath();
+                scCtx.moveTo(fw.x + Math.cos(ang) * (radius * 0.35), fw.y + Math.sin(ang) * (radius * 0.35));
+                scCtx.lineTo(fw.x + Math.cos(ang) * radius, fw.y + Math.sin(ang) * radius);
+                scCtx.stroke();
+              }
+              scCtx.globalAlpha = 1;
+            }
+          }
+
+          var groundY = h - 26;
+          var cx = w * 0.5;
+
+          var drawTower = function (tx, baseW, towerH, domeColor, stripeColor) {
+            scCtx.fillStyle = '#151233';
+            scCtx.strokeStyle = stripeColor;
+            scCtx.lineWidth = 1.3;
+            scCtx.fillRect(tx - baseW / 2, groundY - towerH, baseW, towerH);
+            scCtx.strokeRect(tx - baseW / 2, groundY - towerH, baseW, towerH);
+
+            var domeY = groundY - towerH;
+            var domeR = baseW * 0.68;
+            scCtx.fillStyle = domeColor;
+            scCtx.beginPath();
+            scCtx.moveTo(tx, domeY - domeR * 1.75);
+            scCtx.bezierCurveTo(tx + domeR * 1.2, domeY - domeR * 0.9, tx + domeR, domeY, tx, domeY);
+            scCtx.bezierCurveTo(tx - domeR, domeY, tx - domeR * 1.2, domeY - domeR * 0.9, tx, domeY - domeR * 1.75);
+            scCtx.fill();
+
+            scCtx.strokeStyle = '#ffd452';
+            scCtx.lineWidth = 1.5;
+            scCtx.beginPath();
+            scCtx.moveTo(tx, domeY - domeR * 1.75);
+            scCtx.lineTo(tx, domeY - domeR * 2.25);
+            scCtx.stroke();
+          };
+
+          drawTower(cx - 72, 20, 44, '#38f2ff', '#62b6ff');
+          drawTower(cx - 38, 24, 58, '#ff4fd8', '#ff99e8');
+          drawTower(cx, 30, 74, '#ffd452', '#fff0a8');
+          drawTower(cx + 38, 24, 58, '#36f58c', '#9effc8');
+          drawTower(cx + 72, 20, 44, '#ff6b4a', '#ffb19e');
+
+          var floorGrad = scCtx.createLinearGradient(0, groundY, 0, h);
+          floorGrad.addColorStop(0, '#592c18');
+          floorGrad.addColorStop(1, '#261108');
+          scCtx.fillStyle = floorGrad;
+          scCtx.fillRect(0, groundY, w, h - groundY);
+
+          scCtx.strokeStyle = '#ffd452';
+          scCtx.lineWidth = 2;
+          scCtx.beginPath();
+          scCtx.moveTo(0, groundY);
+          scCtx.lineTo(w, groundY);
+          scCtx.stroke();
+
+          for (var lx = 18; lx < w - 12; lx += 24) {
+            var glow = 0.65 + 0.35 * Math.sin(t * 8 + lx);
+            scCtx.fillStyle = 'rgba(255, 224, 102, ' + glow + ')';
+            scCtx.beginPath();
+            scCtx.arc(lx, groundY + 7, 2.6, 0, Math.PI * 2);
+            scCtx.fill();
+          }
+
+          drawBalalaikaPlayer(cx - 58, groundY, t);
+          drawCossackDancer(cx - 16, groundY, t, 0, '#38f2ff', '#ffd452');
+          drawCossackDancer(cx + 26, groundY, t, Math.PI, '#ff4769', '#ffffff');
+
+          // Crimson Theater Curtains Parting Open & Closing
+          var openDuration = 720;
+          var closeStart = duration - 650;
+          var openRatio = 1.0;
+          if (elapsed < openDuration) {
+            var p1 = Math.max(0, Math.min(1, elapsed / openDuration));
+            openRatio = 1 - Math.pow(1 - p1, 3);
+          } else if (elapsed > closeStart) {
+            var p2 = Math.max(0, Math.min(1, (elapsed - closeStart) / 650));
+            openRatio = 1 - p2 * p2;
+          }
+
+          var sideWingW = 26;
+          var halfW = w * 0.5;
+          var curtainW = halfW - openRatio * (halfW - sideWingW);
+
+          var drawPleatedCurtainSide = function (startX, width, isLeft) {
+            if (width <= 2) return;
+            var cGrad = scCtx.createLinearGradient(startX, 0, startX + width, 0);
+            cGrad.addColorStop(0, '#5e0819');
+            cGrad.addColorStop(0.5, '#b81432');
+            cGrad.addColorStop(1, '#6e091c');
+            scCtx.fillStyle = cGrad;
+            scCtx.fillRect(startX, 0, width, h);
+
+            var pleats = Math.max(2, Math.floor(width / 12));
+            var pleatStep = width / pleats;
+            for (var i = 0; i < pleats; i++) {
+              var px = startX + i * pleatStep;
+              scCtx.fillStyle = i % 2 === 0 ? 'rgba(0, 0, 0, 0.28)' : 'rgba(255, 130, 150, 0.16)';
+              scCtx.fillRect(px, 0, pleatStep * 0.5, h);
+            }
+
+            var innerEdgeX = isLeft ? startX + width - 3 : startX;
+            scCtx.fillStyle = '#ffd452';
+            scCtx.fillRect(innerEdgeX, 0, 3, h);
+
+            if (openRatio > 0.35) {
+              scCtx.strokeStyle = '#ffd452';
+              scCtx.lineWidth = 2.5;
+              scCtx.beginPath();
+              scCtx.moveTo(startX, h * 0.56);
+              scCtx.lineTo(startX + width, h * 0.56);
+              scCtx.stroke();
+            }
+          };
+
+          drawPleatedCurtainSide(0, curtainW, true);
+          drawPleatedCurtainSide(w - curtainW, curtainW, false);
+
+          scCtx.fillStyle = '#7d0a20';
+          scCtx.fillRect(0, 0, w, 13);
+          var scallops = 11;
+          var sw = w / scallops;
+          for (var sc = 0; sc < scallops; sc++) {
+            var scx = (sc + 0.5) * sw;
+            scCtx.fillStyle = '#9e0e29';
+            scCtx.beginPath();
+            scCtx.arc(scx, 13, sw * 0.52, 0, Math.PI);
+            scCtx.fill();
+
+            scCtx.strokeStyle = '#ffd452';
+            scCtx.lineWidth = 1.5;
+            scCtx.beginPath();
+            scCtx.arc(scx, 13, sw * 0.52, 0.1 * Math.PI, 0.9 * Math.PI);
+            scCtx.stroke();
+          }
+
+          stageClearAnimId = requestAnimationFrame(renderScene);
+        };
+
+        if (stageClearAnimId) cancelAnimationFrame(stageClearAnimId);
+        stageClearAnimId = requestAnimationFrame(renderScene);
+      }
+
+      function stopStageClearVisuals() {
+        if (stageClearAnimId) {
+          cancelAnimationFrame(stageClearAnimId);
+          stageClearAnimId = null;
+        }
+      }
+
+      /**
+       * ============================================================================
+       * 7. DEFENSIVE IPHONE SAFARI PLAYFIELD SIZING & CORE GAME ENGINE
+       * ============================================================================
+       */
+      var boardCanvas = document.getElementById('boardCanvas');
+      var ctx = boardCanvas.getContext('2d');
+      var nextCanvas = document.getElementById('nextCanvas');
+      var nextCtx = nextCanvas.getContext('2d');
+
+      var cellSize = 26;
+      var boardWidth = 260;
+      var boardHeight = 520;
+
+      function resizePlayfield() {
+        var vp = getSafeViewport();
+        var topHudEl = document.getElementById('topHud');
+        var hintEl = document.getElementById('gestureHintBar');
+
+        var hudH = (topHudEl && topHudEl.offsetHeight) ? topHudEl.offsetHeight : 64;
+        var hintH = (hintEl && hintEl.offsetHeight) ? hintEl.offsetHeight : 28;
+
+        var availW = Math.max(180, vp.vw - 28);
+        var availH = Math.max(320, vp.vh - hudH - hintH - 42);
+
+        cellSize = Math.max(16, Math.floor(Math.min(availW / COLS, availH / ROWS)));
+        boardWidth = cellSize * COLS;
+        boardHeight = cellSize * ROWS;
+
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        boardCanvas.style.width = boardWidth + 'px';
+        boardCanvas.style.height = boardHeight + 'px';
+        boardCanvas.width = boardWidth * dpr;
+        boardCanvas.height = boardHeight * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        var nw = 58;
+        var nh = 38;
+        nextCanvas.style.width = nw + 'px';
+        nextCanvas.style.height = nh + 'px';
+        nextCanvas.width = nw * dpr;
+        nextCanvas.height = nh * dpr;
+        nextCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        renderNextCanvas();
+        renderPlayfield(0);
+      }
+
+      var BEST_SCORE_KEY = 'tetris_effect_rus_best_v5';
+      var bestScore = 0;
+      try {
+        bestScore = parseInt(localStorage.getItem(BEST_SCORE_KEY) || '0', 10) || 0;
+      } catch (e) {
+        bestScore = 0;
+      }
+
+      var state = {
+        status: 'start',
+        grid: [],
+        bag: [],
+        nextType: null,
+        active: null,
+        score: 0,
+        lines: 0,
+        stage: 1,
+        combo: -1,
+        dropAccumulator: 0,
+        lockTimer: 0,
+        lockMoves: 0,
+        lastTime: 0,
+        hitStopTimer: 0,
+        shakeTime: 0,
+        shakeIntensity: 0,
+        afterimages: [],
+        particles: [],
+        beams: [],
+        laserRows: [],
+        shockwaves: []
+      };
+
+      function createEmptyGrid() {
+        var grid = [];
+        for (var r = 0; r < ROWS + HIDDEN_ROWS; r++) {
+          var row = [];
+          for (var c = 0; c < COLS; c++) {
+            row.push(null);
+          }
+          grid.push(row);
+        }
+        return grid;
+      }
+
+      function refillBag() {
+        var pieces = ['I', 'J', 'L', 'O', 'S', 'T', 'Z'];
+        for (var i = pieces.length - 1; i > 0; i--) {
+          var j = Math.floor(Math.random() * (i + 1));
+          var tmp = pieces[i];
+          pieces[i] = pieces[j];
+          pieces[j] = tmp;
+        }
+        for (var k = 0; k < pieces.length; k++) {
+          state.bag.push(pieces[k]);
+        }
+      }
+
+      function pullFromBag() {
+        while (state.bag.length < 7) refillBag();
+        return state.bag.shift();
+      }
+
+      function cloneMatrix(m) {
+        var copy = [];
+        for (var r = 0; r < m.length; r++) {
+          copy.push(m[r].slice());
+        }
+        return copy;
+      }
+
+      function rotateMatrixCW(matrix) {
+        var N = matrix.length;
+        var res = [];
+        for (var r = 0; r < N; r++) {
+          var row = [];
+          for (var c = 0; c < N; c++) {
+            row.push(0);
+          }
+          res.push(row);
+        }
+        for (var r2 = 0; r2 < N; r2++) {
+          for (var c2 = 0; c2 < N; c2++) {
+            res[c2][N - 1 - r2] = matrix[r2][c2];
+          }
+        }
+        return res;
+      }
+
+      function isValidPosition(matrix, x, y) {
+        for (var r = 0; r < matrix.length; r++) {
+          for (var c = 0; c < matrix[r].length; c++) {
+            if (!matrix[r][c]) continue;
+            var boardX = x + c;
+            var boardY = y + r;
+            if (boardX < 0 || boardX >= COLS || boardY >= ROWS + HIDDEN_ROWS) {
+              return false;
+            }
+            if (boardY >= 0 && state.grid[boardY] && state.grid[boardY][boardX]) {
+              return false;
+            }
+          }
+        }
+        return true;
+      }
+
+      function spawnPiece() {
+        if (!state.nextType) {
+          state.nextType = pullFromBag();
+        }
+        var type = state.nextType;
+        state.nextType = pullFromBag();
+
+        var def = TETROMINOES[type];
+        var matrix = cloneMatrix(def.matrix);
+        var startX = Math.floor((COLS - matrix[0].length) / 2);
+        var startY = type === 'I' ? HIDDEN_ROWS - 1 : HIDDEN_ROWS;
+
+        state.active = {
+          type: type,
+          matrix: matrix,
+          x: startX,
+          y: startY,
+          rot: 0,
+          rotatePulse: 0
+        };
+        state.lockTimer = 0;
+        state.lockMoves = 0;
+
+        if (!isValidPosition(matrix, startX, startY)) {
+          if (isValidPosition(matrix, startX, startY - 1)) {
+            state.active.y = startY - 1;
+          } else {
+            triggerGameOver();
+          }
+        }
+
+        renderNextCanvas();
+        renderPlayfield(0);
+      }
+
+      function getGhostY() {
+        if (!state.active) return 0;
+        var gy = state.active.y;
+        while (isValidPosition(state.active.matrix, state.active.x, gy + 1)) {
+          gy++;
+        }
+        return gy;
+      }
+
+      function spawnPieceAfterimage(piece, x, y, initialAlpha, decayRate, isHardDrop) {
+        state.afterimages.push({
+          type: piece.type,
+          matrix: cloneMatrix(piece.matrix),
+          x: x,
+          y: y,
+          life: 1.0,
+          initialAlpha: initialAlpha,
+          decay: decayRate,
+          isHardDrop: !!isHardDrop
+        });
+      }
+
+      function spawnBoardParticles(px, py, color, count, speedMult) {
+        var cnt = count || 12;
+        var sm = speedMult || 1;
+        for (var i = 0; i < cnt; i++) {
+          var angle = Math.random() * Math.PI * 2;
+          var speed = (Math.random() * 2.8 + 0.8) * sm;
+          state.particles.push({
+            x: px,
+            y: py,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 0.6,
+            size: Math.random() * 3.4 + 1.4,
+            color: color,
+            life: 1.0,
+            decay: Math.random() * 0.03 + 0.022
+          });
+        }
+      }
+
+      function showCallout(text) {
+        var layer = document.getElementById('calloutLayer');
+        if (!layer) return;
+        var el = document.createElement('div');
+        el.className = 'callout-text';
+        el.textContent = text;
+        layer.appendChild(el);
+        setTimeout(function () {
+          if (el.parentNode) el.parentNode.removeChild(el);
+        }, 1050);
+      }
+
+      function triggerPrismBorderBloom(durationMs) {
+        var frame = document.getElementById('boardFrame');
+        if (!frame) return;
+        frame.classList.add('prism-bloom');
+        setTimeout(function () {
+          frame.classList.remove('prism-bloom');
+        }, durationMs || 360);
+      }
+
+      function moveHorizontal(dir) {
+        if (state.status !== 'playing' || !state.active) return false;
+        var nx = state.active.x + dir;
+        if (isValidPosition(state.active.matrix, nx, state.active.y)) {
+          state.active.x = nx;
+          if (state.lockMoves < 15) {
+            state.lockTimer = 0;
+            state.lockMoves++;
+          }
+          audio.playMove(nx + 2);
+          renderPlayfield(0);
+          return true;
+        }
+        return false;
+      }
+
+      function rotateClockwise() {
+        if (state.status !== 'playing' || !state.active) return false;
+        var p = state.active;
+        if (p.type === 'O') {
+          p.rotatePulse = 1.0;
+          audio.playRotate();
+          return true;
+        }
+
+        var nextRot = (p.rot + 1) % 4;
+        var rotated = rotateMatrixCW(p.matrix);
+        var key = p.rot + '>' + nextRot;
+        var kicks = p.type === 'I' ? I_KICKS[key] : JLSTZ_KICKS[key];
+
+        for (var i = 0; i < kicks.length; i++) {
+          var kx = kicks[i][0];
+          var ky = kicks[i][1];
+          var testX = p.x + kx;
+          var testY = p.y - ky;
+          if (isValidPosition(rotated, testX, testY)) {
+            spawnPieceAfterimage(p, p.x, p.y, 0.30, 3.8, false);
+            p.matrix = rotated;
+            p.x = testX;
+            p.y = testY;
+            p.rot = nextRot;
+            p.rotatePulse = 1.0;
+            if (state.lockMoves < 15) {
+              state.lockTimer = 0;
+              state.lockMoves++;
+            }
+            audio.playRotate();
+            renderPlayfield(0);
+            return true;
+          }
+        }
+        return false;
+      }
+
+      function softDropStep() {
+        if (state.status !== 'playing' || !state.active) return false;
+        if (isValidPosition(state.active.matrix, state.active.x, state.active.y + 1)) {
+          spawnPieceAfterimage(state.active, state.active.x, state.active.y, 0.52, 2.7, false);
+          state.active.y++;
+          state.score += 1;
+          updateHud();
+          audio.playSoftDrop();
+          renderPlayfield(0);
+          return true;
+        }
+        return false;
+      }
+
+      function hardDrop() {
+        if (state.status !== 'playing' || !state.active) return;
+        var p = state.active;
+        var startY = p.y;
+        var targetY = getGhostY();
+        var droppedCells = targetY - startY;
+        var def = TETROMINOES[p.type];
+
+        var totalSteps = Math.max(1, droppedCells);
+        for (var stepY = startY; stepY < targetY; stepY++) {
+          var progress = (stepY - startY) / totalSteps;
+          var alpha = 0.25 + progress * 0.58;
+          var decay = 2.4 - progress * 0.65;
+          spawnPieceAfterimage(p, p.x, stepY, alpha, decay, true);
+        }
+
+        for (var r = 0; r < p.matrix.length; r++) {
+          for (var c = 0; c < p.matrix[r].length; c++) {
+            if (p.matrix[r][c]) {
+              var bx = (p.x + c) * cellSize;
+              var topY = Math.max(0, (startY + r - HIDDEN_ROWS) * cellSize);
+              var botY = (targetY + r - HIDDEN_ROWS + 1) * cellSize;
+              state.beams.push({
+                x: bx,
+                y: topY,
+                w: cellSize,
+                h: Math.max(cellSize, botY - topY),
+                color: def.glow,
+                coreColor: def.color,
+                life: 1.0,
+                decay: 2.8
+              });
+            }
+          }
+        }
+
+        var impactCenterX = (p.x + p.matrix[0].length * 0.5) * cellSize;
+        var impactCenterY = Math.max(cellSize, (targetY - HIDDEN_ROWS + 1.5) * cellSize);
+        state.shockwaves.push({
+          x: impactCenterX,
+          y: impactCenterY,
+          radius: cellSize * 0.4,
+          life: 1.0,
+          speed: 240,
+          color: def.glow,
+          lineWidth: 2.8
+        });
+        spawnBoardParticles(impactCenterX, impactCenterY, def.glow, 16, 1.2);
+
+        p.y = targetY;
+        state.score += droppedCells * 2;
+        audio.playHardDrop();
+        state.shakeTime = 0.16;
+        state.shakeIntensity = 5.0;
+        lockActivePiece();
+      }
+
+      function lockActivePiece() {
+        var p = state.active;
+        if (!p) return;
+        var def = TETROMINOES[p.type];
+
+        for (var r = 0; r < p.matrix.length; r++) {
+          for (var c = 0; c < p.matrix[r].length; c++) {
+            if (!p.matrix[r][c]) continue;
+            var bx = p.x + c;
+            var by = p.y + r;
+            if (by >= 0 && by < ROWS + HIDDEN_ROWS && bx >= 0 && bx < COLS) {
+              state.grid[by][bx] = p.type;
+              var visY = (by - HIDDEN_ROWS + 0.5) * cellSize;
+              if (visY >= 0) {
+                spawnBoardParticles((bx + 0.5) * cellSize, visY, def.glow, 4, 0.7);
+              }
+            }
+          }
+        }
+
+        audio.playLand();
+        checkAndClearLines();
+      }
+
+      function checkAndClearLines() {
+        var fullRows = [];
+        for (var r = 0; r < ROWS + HIDDEN_ROWS; r++) {
+          var full = true;
+          for (var c = 0; c < COLS; c++) {
+            if (state.grid[r][c] === null) {
+              full = false;
+              break;
+            }
+          }
+          if (full) fullRows.push(r);
+        }
+
+        if (fullRows.length > 0) {
+          var count = fullRows.length;
+          var isTetris = count === 4;
+          state.combo++;
+
+          state.hitStopTimer = isTetris ? 0.065 : 0.038;
+          cosmicWarpBoost = isTetris ? 1.2 : 0.65;
+          triggerPrismBorderBloom(isTetris ? 480 : 300);
+
+          var boardRect = boardCanvas.getBoundingClientRect();
+
+          for (var rOrder = 0; rOrder < fullRows.length; rOrder++) {
+            var rowIdx = fullRows[rOrder];
+            var visRow = rowIdx - HIDDEN_ROWS;
+            if (visRow >= 0) {
+              var rowCenterY = (visRow + 0.5) * cellSize;
+
+              state.laserRows.push({
+                y: visRow * cellSize,
+                h: cellSize,
+                life: 1.0,
+                decay: isTetris ? 1.85 : 2.35,
+                isTetris: isTetris
+              });
+
+              state.shockwaves.push({
+                x: boardWidth * 0.5,
+                y: rowCenterY,
+                radius: 12,
+                life: 1.0,
+                speed: isTetris ? 480 : 380,
+                color: isTetris ? '#38f2ff' : '#ff4fd8',
+                lineWidth: isTetris ? 4.2 : 2.8
+              });
+
+              var screenCenterX = boardRect.left + boardWidth * 0.5;
+              var screenRowY = boardRect.top + rowCenterY;
+              cosmicShockwaves.push({
+                x: screenCenterX,
+                y: screenRowY,
+                radius: 20,
+                speed: isTetris ? 620 : 460,
+                life: 1.0,
+                color: isTetris ? (rOrder % 2 === 0 ? '#38f2ff' : '#ff4fd8') : '#ffd452',
+                lineWidth: isTetris ? 5 : 3.2
+              });
+
+              for (var col = 0; col < COLS; col++) {
+                var cellType = state.grid[rowIdx][col];
+                var def = cellType ? TETROMINOES[cellType] : TETROMINOES.I;
+                var cellCenterX = (col + 0.5) * cellSize;
+
+                spawnBoardParticles(cellCenterX, rowCenterY, def.glow, isTetris ? 8 : 5, isTetris ? 1.65 : 1.15);
+                spawnCosmicLineClearBurst(
+                  boardRect.left + cellCenterX,
+                  boardRect.top + rowCenterY,
+                  def.color,
+                  def.glow,
+                  isTetris
+                );
+              }
+            }
+          }
+
+          if (isTetris) {
+            var pillarCols = [1.5, 4.5, 7.5];
+            for (var pIdx = 0; pIdx < pillarCols.length; pIdx++) {
+              state.beams.push({
+                x: pillarCols[pIdx] * cellSize,
+                y: 0,
+                w: cellSize * 1.2,
+                h: boardHeight,
+                color: pIdx === 1 ? '#ffffff' : pIdx === 0 ? '#38f2ff' : '#ff4fd8',
+                coreColor: '#38f2ff',
+                life: 1.0,
+                decay: 1.75
+              });
+            }
+          }
+
+          var remaining = [];
+          for (var rr = 0; rr < state.grid.length; rr++) {
+            if (fullRows.indexOf(rr) === -1) {
+              remaining.push(state.grid[rr]);
+            }
+          }
+          while (remaining.length < ROWS + HIDDEN_ROWS) {
+            var emptyRow = [];
+            for (var ec = 0; ec < COLS; ec++) emptyRow.push(null);
+            remaining.unshift(emptyRow);
+          }
+          state.grid = remaining;
+
+          var basePoints = [0, 100, 300, 500, 800][count] || 800;
+          var comboBonus = state.combo > 0 ? 50 * state.combo * state.stage : 0;
+          state.score += basePoints * state.stage + comboBonus;
+          state.lines += count;
+
+          var labels = ['', 'SINGLE!', 'DOUBLE!!', 'TRIPLE!!!', 'TETRIS!! ✨'];
+          showCallout(labels[count] + (state.combo > 0 ? ' · COMBO x' + (state.combo + 1) : ''));
+
+          if (isTetris) {
+            state.shakeTime = 0.36;
+            state.shakeIntensity = 9.5;
+          } else {
+            state.shakeTime = 0.16;
+            state.shakeIntensity = 3.8;
+          }
+
+          audio.playLineClear(count, state.combo);
+          updateHud();
+
+          var nextStage = Math.floor(state.lines / 10) + 1;
+          if (nextStage > state.stage) {
+            triggerStageClear(state.stage, nextStage);
+            return;
+          }
+        } else {
+          state.combo = -1;
+          updateHud();
+        }
+
+        spawnPiece();
+      }
+
+      function triggerStageClear(completedStage, upcomingStage) {
+        state.status = 'stageClear';
+        var bonus = completedStage * 1000;
+        state.score += bonus;
+        state.stage = upcomingStage;
+        updateHud();
+
+        document.getElementById('stageClearHeading').innerHTML = 'STAGE ' + completedStage + '<br>CLEAR!';
+        document.getElementById('stageBonusLabel').textContent = 'STAGE CLEAR BONUS +' + bonus.toLocaleString() + ' PTS';
+        document.getElementById('stageClearOverlay').classList.remove('hidden');
+
+        var celebrationMs = 3900;
+        startStageClearVisuals(celebrationMs);
+        audio.playRussianStageClearFanfare();
+
+        setTimeout(function () {
+          stopStageClearVisuals();
+          document.getElementById('stageClearOverlay').classList.add('hidden');
+          if (state.status === 'stageClear') {
+            state.status = 'playing';
+            state.lastTime = performance.now();
+            audio.startBgm(state.stage);
+            spawnPiece();
+          }
+        }, celebrationMs);
+      }
+
+      function triggerGameOver() {
+        state.status = 'gameover';
+        audio.playGameOver();
+
+        var isNewRecord = false;
+        if (state.score > bestScore) {
+          bestScore = state.score;
+          try {
+            localStorage.setItem(BEST_SCORE_KEY, String(bestScore));
+          } catch (e) {}
+          isNewRecord = true;
+        }
+        updateHud();
+
+        document.getElementById('goScore').textContent = state.score.toLocaleString();
+        document.getElementById('goBest').textContent = bestScore.toLocaleString();
+        document.getElementById('goStage').textContent = state.stage;
+        document.getElementById('goLines').textContent = state.lines;
+        document.getElementById('newRecordMsg').textContent = isNewRecord
+          ? '🎉 새로운 최고 기록 달성! NEW HIGH SCORE!'
+          : '다시 도전하여 최고 기록을 경신해 보세요!';
+
+        document.getElementById('gameOverOverlay').classList.remove('hidden');
+      }
+
+      function updateHud() {
+        if (state.score > bestScore) {
+          bestScore = state.score;
+          try {
+            localStorage.setItem(BEST_SCORE_KEY, String(bestScore));
+          } catch (e) {}
+        }
+        document.getElementById('hudStage').textContent = state.stage;
+        document.getElementById('hudLines').textContent = state.lines;
+        document.getElementById('hudScore').textContent = state.score.toLocaleString();
+        document.getElementById('startBestLabel').textContent = 'BEST SCORE: ' + bestScore.toLocaleString();
+      }
+
+      /**
+       * ============================================================================
+       * 8. TETRIS EFFECT: CONNECTED BIOLUMINESCENT GLOWING BLOCKS
+       *    - Layer 1: Ambient light bleed (`shadowBlur = cellSize * 0.9`)
+       *    - Layer 2: Translucent neon gradient + additive luminous inner core + pulse
+       *    - Layer 3: Crisp 1.5px glowing neon outer border + inner bevel + specular
+       * ============================================================================
+       */
+      function drawCrystalBlock(targetCtx, x, y, size, type, alpha, isActivePiece) {
+        var def = TETROMINOES[type];
+        if (!def) return;
+        var pad = 1.2;
+        var bx = x + pad;
+        var by = y + pad;
+        var bs = size - pad * 2;
+        var rad = Math.max(3, size * 0.16);
+
+        var comboBoost = Math.min(0.35, Math.max(0, state.combo) * 0.08);
+        var energyPulse = Math.min(1.0, audio.pulseEnergy * 0.65 + comboBoost + (isActivePiece ? 0.22 : 0));
+
+        targetCtx.save();
+        targetCtx.globalAlpha = typeof alpha === 'number' ? alpha : 1;
+
+        // 1) Ambient Colored Light Bleed illuminating adjacent empty cells
+        targetCtx.save();
+        targetCtx.shadowBlur = size * (isActivePiece ? 1.15 : 0.9);
+        targetCtx.shadowColor = def.glow;
+        targetCtx.fillStyle = def.color;
+        drawRoundRect(targetCtx, bx, by, bs, bs, rad);
+        targetCtx.fill();
+        targetCtx.restore();
+
+        // 2) Deep Translucent Crystalline Neon Gradient Fill
+        var bodyGrad = targetCtx.createLinearGradient(bx, by, bx + bs * 0.35, by + bs);
+        bodyGrad.addColorStop(0, def.glow);
+        bodyGrad.addColorStop(0.45, def.color);
+        bodyGrad.addColorStop(1, def.dark);
+        targetCtx.fillStyle = bodyGrad;
+        drawRoundRect(targetCtx, bx, by, bs, bs, rad);
+        targetCtx.fill();
+
+        // 3) Additive Luminous Inner Core & Beat-Synced Energy Pulse
+        targetCtx.save();
+        targetCtx.globalCompositeOperation = 'lighter';
+        var cx = bx + bs * 0.5;
+        var cy = by + bs * 0.5;
+        var coreGrad = targetCtx.createRadialGradient(cx, cy, bs * 0.04, cx, cy, bs * 0.56);
+        coreGrad.addColorStop(0, def.core);
+        coreGrad.addColorStop(0.55, def.glow);
+        coreGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        targetCtx.globalAlpha = (typeof alpha === 'number' ? alpha : 1) * (0.45 + energyPulse * 0.42);
+        targetCtx.fillStyle = coreGrad;
+        drawRoundRect(targetCtx, bx + 1, by + 1, bs - 2, bs - 2, Math.max(2, rad - 1));
+        targetCtx.fill();
+        targetCtx.restore();
+
+        // 4) Crisp 1.5px Glowing Neon Outer Border
+        targetCtx.save();
+        targetCtx.shadowBlur = size * 0.42;
+        targetCtx.shadowColor = def.glow;
+        targetCtx.strokeStyle = def.glow;
+        targetCtx.lineWidth = 1.5;
+        drawRoundRect(targetCtx, bx, by, bs, bs, rad);
+        targetCtx.stroke();
+        targetCtx.restore();
+
+        // 5) Bright White-Tinted Inner Bevel Frame + Specular Highlight
+        var inset = Math.max(3, size * 0.21);
+        targetCtx.strokeStyle = 'rgba(255, 255, 255, 0.78)';
+        targetCtx.lineWidth = 1.0;
+        drawRoundRect(targetCtx, bx + inset, by + inset, bs - inset * 2, bs - inset * 2, Math.max(1.5, rad * 0.45));
+        targetCtx.stroke();
+
+        targetCtx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+        targetCtx.fillRect(bx + 2.5, by + 2.2, bs * 0.40, 2.0);
+
+        targetCtx.restore();
+      }
+
+      function drawAfterimageBlock(x, y, size, type, alpha, isHardDrop) {
+        var def = TETROMINOES[type];
+        if (!def) return;
+        var pad = 1.4;
+        var bx = x + pad;
+        var by = y + pad;
+        var bs = size - pad * 2;
+        var rad = Math.max(3, size * 0.16);
+
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = alpha;
+        ctx.shadowBlur = size * 0.75;
+        ctx.shadowColor = def.glow;
+
+        var grad = ctx.createLinearGradient(bx, by, bx, by + bs);
+        grad.addColorStop(0, 'rgba(255, 255, 255, 0.08)');
+        grad.addColorStop(0.45, def.color);
+        grad.addColorStop(1, def.glow);
+        ctx.fillStyle = grad;
+        drawRoundRect(ctx, bx, by, bs, bs, rad);
+        ctx.fill();
+
+        ctx.strokeStyle = isHardDrop ? '#ffffff' : def.glow;
+        ctx.lineWidth = isHardDrop ? 1.5 : 1.1;
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      // Glowing Neon Wireframe Ghost Piece
+      function drawGhostBlock(x, y, size, type) {
+        var def = TETROMINOES[type];
+        var pad = 1.6;
+        var bx = x + pad;
+        var by = y + pad;
+        var bs = size - pad * 2;
+        var rad = Math.max(3, size * 0.16);
+
+        ctx.save();
+        ctx.shadowBlur = size * 0.48;
+        ctx.shadowColor = def.glow;
+        ctx.strokeStyle = def.glow;
+        ctx.lineWidth = 1.6;
+        ctx.globalAlpha = 0.72;
+        drawRoundRect(ctx, bx, by, bs, bs, rad);
+        ctx.stroke();
+
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = def.color;
+        ctx.globalAlpha = 0.12;
+        ctx.fill();
+        ctx.restore();
+      }
+
+      function renderNextCanvas() {
+        var w = 58;
+        var h = 38;
+        nextCtx.clearRect(0, 0, w, h);
+        var type = state.nextType;
+        if (!type || !TETROMINOES[type]) return;
+
+        var m = TETROMINOES[type].matrix;
+        var miniSize = 11;
+
+        var minR = 4, maxR = -1, minC = 4, maxC = -1;
+        for (var r = 0; r < m.length; r++) {
+          for (var c = 0; c < m[r].length; c++) {
+            if (m[r][c]) {
+              minR = Math.min(minR, r);
+              maxR = Math.max(maxR, r);
+              minC = Math.min(minC, c);
+              maxC = Math.max(maxC, c);
+            }
+          }
+        }
+        var pw = (maxC - minC + 1) * miniSize;
+        var ph = (maxR - minR + 1) * miniSize;
+        var sx = (w - pw) / 2;
+        var sy = (h - ph) / 2;
+
+        for (var r2 = minR; r2 <= maxR; r2++) {
+          for (var c2 = minC; c2 <= maxC; c2++) {
+            if (m[r2][c2]) {
+              drawCrystalBlock(nextCtx, sx + (c2 - minC) * miniSize, sy + (r2 - minR) * miniSize, miniSize, type, 1, false);
+            }
+          }
+        }
+      }
+
+      function renderPlayfield(dt) {
+        if (!ctx) return;
+        if (boardCanvas.width === 0 || boardCanvas.height === 0) {
+          resizePlayfield();
+        }
+        var theme = STAGE_THEMES[(state.stage - 1) % STAGE_THEMES.length];
+
+        ctx.save();
+        if (state.shakeTime > 0) {
+          state.shakeTime -= dt;
+          var mag = state.shakeIntensity * (state.shakeTime / 0.36);
+          var sx = (Math.random() - 0.5) * 2 * mag;
+          var sy = (Math.random() - 0.5) * 2 * mag;
+          ctx.translate(sx, sy);
+        }
+
+        // Deep Cosmic Midnight Playfield Canvas so Bioluminescent Blocks Pop Dramatically
+        var boardBgGrad = ctx.createLinearGradient(0, 0, 0, boardHeight);
+        boardBgGrad.addColorStop(0, '#03050c');
+        boardBgGrad.addColorStop(1, '#080e20');
+        ctx.fillStyle = boardBgGrad;
+        ctx.fillRect(0, 0, boardWidth, boardHeight);
+
+        // Faint Grid Lines (`rgba(120, 170, 255, 0.08)`)
+        ctx.strokeStyle = theme.gridLine;
+        ctx.lineWidth = 1;
+        for (var c = 1; c < COLS; c++) {
+          ctx.beginPath();
+          ctx.moveTo(c * cellSize, 0);
+          ctx.lineTo(c * cellSize, boardHeight);
+          ctx.stroke();
+        }
+        for (var r = 1; r < ROWS; r++) {
+          ctx.beginPath();
+          ctx.moveTo(0, r * cellSize);
+          ctx.lineTo(boardWidth, r * cellSize);
+          ctx.stroke();
+        }
+
+        // 1) Vertical Hard-Drop Light Pillars
+        for (var i = state.beams.length - 1; i >= 0; i--) {
+          var b = state.beams[i];
+          b.life -= dt * (b.decay || 2.8);
+          if (b.life <= 0) {
+            state.beams.splice(i, 1);
+            continue;
+          }
+          var bGrad = ctx.createLinearGradient(0, b.y, 0, b.y + b.h);
+          bGrad.addColorStop(0, 'rgba(255,255,255,0)');
+          bGrad.addColorStop(0.5, b.coreColor || b.color);
+          bGrad.addColorStop(1, b.color);
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.globalAlpha = b.life * 0.55;
+          ctx.fillStyle = bGrad;
+          ctx.fillRect(b.x, b.y, b.w, b.h);
+          ctx.restore();
+        }
+
+        // 2) Drop Silhouette Afterimage Trails
+        for (var aIdx = state.afterimages.length - 1; aIdx >= 0; aIdx--) {
+          var img = state.afterimages[aIdx];
+          img.life -= dt * img.decay;
+          if (img.life <= 0) {
+            state.afterimages.splice(aIdx, 1);
+            continue;
+          }
+          var alpha = Math.pow(img.life, 1.35) * img.initialAlpha;
+          for (var ar = 0; ar < img.matrix.length; ar++) {
+            for (var ac = 0; ac < img.matrix[ar].length; ac++) {
+              if (!img.matrix[ar][ac]) continue;
+              var visR = img.y + ar - HIDDEN_ROWS;
+              if (visR >= 0 && visR < ROWS) {
+                drawAfterimageBlock(
+                  (img.x + ac) * cellSize,
+                  visR * cellSize,
+                  cellSize,
+                  img.type,
+                  alpha,
+                  img.isHardDrop
+                );
+              }
+            }
+          }
+        }
+
+        // 3) Locked Bioluminescent Blocks on the 10x20 Grid
+        if (state.grid && state.grid.length >= ROWS + HIDDEN_ROWS) {
+          for (var gr = HIDDEN_ROWS; gr < ROWS + HIDDEN_ROWS; gr++) {
+            var gVisR = gr - HIDDEN_ROWS;
+            for (var gc = 0; gc < COLS; gc++) {
+              var cell = state.grid[gr][gc];
+              if (cell) {
+                drawCrystalBlock(ctx, gc * cellSize, gVisR * cellSize, cellSize, cell, 1, false);
+              }
+            }
+          }
+        }
+
+        // 4) Active Falling Piece (with Soft Outer Aura Halo) & Neon Wireframe Ghost Piece
+        if (state.active) {
+          var p = state.active;
+          var def = TETROMINOES[p.type];
+          var ghostY = getGhostY();
+
+          if (p.rotatePulse > 0) {
+            p.rotatePulse = Math.max(0, p.rotatePulse - dt * 4.5);
+          }
+
+          for (var pr = 0; pr < p.matrix.length; pr++) {
+            for (var pc = 0; pc < p.matrix[pr].length; pc++) {
+              if (!p.matrix[pr][pc]) continue;
+              var ghostVisR = ghostY + pr - HIDDEN_ROWS;
+              if (ghostVisR >= 0 && ghostVisR < ROWS) {
+                drawGhostBlock((p.x + pc) * cellSize, ghostVisR * cellSize, cellSize, p.type);
+              }
+            }
+          }
+
+          // Soft Outer Aura Halo behind active falling piece
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          for (var hr = 0; hr < p.matrix.length; hr++) {
+            for (var hc = 0; hc < p.matrix[hr].length; hc++) {
+              if (!p.matrix[hr][hc]) continue;
+              var haloVisR = p.y + hr - HIDDEN_ROWS;
+              if (haloVisR >= 0 && haloVisR < ROWS) {
+                var hcx = (p.x + hc + 0.5) * cellSize;
+                var hcy = (haloVisR + 0.5) * cellSize;
+                var auraGrad = ctx.createRadialGradient(hcx, hcy, cellSize * 0.15, hcx, hcy, cellSize * 1.15);
+                auraGrad.addColorStop(0, def.glow);
+                auraGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+                ctx.globalAlpha = 0.24;
+                ctx.fillStyle = auraGrad;
+                ctx.beginPath();
+                ctx.arc(hcx, hcy, cellSize * 1.15, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            }
+          }
+          ctx.restore();
+
+          for (var ar2 = 0; ar2 < p.matrix.length; ar2++) {
+            for (var ac2 = 0; ac2 < p.matrix[ar2].length; ac2++) {
+              if (!p.matrix[ar2][ac2]) continue;
+              var activeVisR = p.y + ar2 - HIDDEN_ROWS;
+              if (activeVisR >= 0 && activeVisR < ROWS) {
+                var bx = (p.x + ac2) * cellSize;
+                var by = activeVisR * cellSize;
+                drawCrystalBlock(ctx, bx, by, cellSize, p.type, 1, true);
+
+                if (p.rotatePulse > 0) {
+                  ctx.save();
+                  ctx.globalCompositeOperation = 'lighter';
+                  ctx.globalAlpha = p.rotatePulse * 0.55;
+                  ctx.fillStyle = '#ffffff';
+                  ctx.fillRect(bx + 1, by + 1, cellSize - 2, cellSize - 2);
+                  ctx.restore();
+                }
+              }
+            }
+          }
+        }
+
+        // 5) Horizontal Plasma Laser Beams on Cleared Rows
+        for (var lIdx = state.laserRows.length - 1; lIdx >= 0; lIdx--) {
+          var lr = state.laserRows[lIdx];
+          lr.life -= dt * lr.decay;
+          if (lr.life <= 0) {
+            state.laserRows.splice(lIdx, 1);
+            continue;
+          }
+          var centerY = lr.y + lr.h * 0.5;
+          var beamH = lr.h * (0.25 + lr.life * 1.15);
+
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+
+          var outerGrad = ctx.createLinearGradient(0, centerY - beamH, 0, centerY + beamH);
+          outerGrad.addColorStop(0, 'rgba(56, 242, 255, 0)');
+          outerGrad.addColorStop(0.5, lr.isTetris ? 'rgba(56, 242, 255, 0.92)' : 'rgba(255, 79, 216, 0.85)');
+          outerGrad.addColorStop(1, 'rgba(255, 79, 216, 0)');
+          ctx.globalAlpha = lr.life * 0.9;
+          ctx.fillStyle = outerGrad;
+          ctx.fillRect(0, centerY - beamH, boardWidth, beamH * 2);
+
+          var coreH = Math.max(2, lr.h * 0.28 * lr.life);
+          ctx.fillStyle = '#ffffff';
+          ctx.globalAlpha = Math.min(1, lr.life * 1.25);
+          ctx.fillRect(0, centerY - coreH * 0.5, boardWidth, coreH);
+
+          ctx.restore();
+        }
+
+        // 6) Expanding Shockwave Rings
+        for (var sIdx2 = state.shockwaves.length - 1; sIdx2 >= 0; sIdx2--) {
+          var sw = state.shockwaves[sIdx2];
+          sw.radius += dt * (sw.speed || 420);
+          sw.life -= dt * 2.3;
+          if (sw.life <= 0) {
+            state.shockwaves.splice(sIdx2, 1);
+            continue;
+          }
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.strokeStyle = sw.color;
+          ctx.globalAlpha = sw.life * 0.78;
+          ctx.lineWidth = (sw.lineWidth || 3) * sw.life;
+          ctx.beginPath();
+          ctx.arc(sw.x, sw.y, sw.radius, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // 7) Board-local Luminous Sparks
+        for (var ptIdx = state.particles.length - 1; ptIdx >= 0; ptIdx--) {
+          var pt = state.particles[ptIdx];
+          pt.x += pt.vx;
+          pt.y += pt.vy;
+          pt.vy += 0.08;
+          pt.life -= pt.decay;
+          if (pt.life <= 0) {
+            state.particles.splice(ptIdx, 1);
+            continue;
+          }
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.globalAlpha = pt.life;
+          ctx.fillStyle = pt.color;
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        ctx.restore();
+      }
+
+      /**
+       * ============================================================================
+       * 9. MAIN ANIMATION & GRAVITY LOOP
+       * ============================================================================
+       */
+      function getGravityIntervalMs(stage) {
+        return Math.max(85, 820 * Math.pow(0.84, stage - 1));
+      }
+
+      function mainLoop(now) {
+        var dt = Math.min(0.05, (now - (state.lastTime || now)) / 1000);
+        state.lastTime = now;
+
+        renderCosmicBackground(now, dt, state.stage);
+
+        if (state.hitStopTimer > 0) {
+          state.hitStopTimer -= dt;
+          renderPlayfield(dt);
+          requestAnimationFrame(mainLoop);
+          return;
+        }
+
+        if (state.status === 'playing' && state.active) {
+          var gravInterval = getGravityIntervalMs(state.stage);
+          state.dropAccumulator += dt * 1000;
+
+          if (state.dropAccumulator >= gravInterval) {
+            state.dropAccumulator = 0;
+            if (isValidPosition(state.active.matrix, state.active.x, state.active.y + 1)) {
+              state.active.y++;
+            }
+          }
+
+          var isGrounded = !isValidPosition(state.active.matrix, state.active.x, state.active.y + 1);
+          if (isGrounded) {
+            state.lockTimer += dt * 1000;
+            if (state.lockTimer >= 500) {
+              lockActivePiece();
+            }
+          } else {
+            state.lockTimer = 0;
+          }
+        }
+
+        renderPlayfield(dt);
+        requestAnimationFrame(mainLoop);
+      }
+
+      /**
+       * ============================================================================
+       * 10. DIRECT CANVAS TOUCH GESTURES (Attached ONLY to boardCanvas)
+       * ============================================================================
+       */
+      var touchGesture = {
+        active: false,
+        id: null,
+        startX: 0,
+        startY: 0,
+        lastStepX: 0,
+        lastStepY: 0,
+        startTime: 0,
+        movedCellsX: 0,
+        movedCellsY: 0
+      };
+
+      boardCanvas.addEventListener('touchstart', function (e) {
+        if (state.status !== 'playing') return;
+        e.preventDefault();
+        audio.unlock();
+        var t = e.changedTouches[0];
+        touchGesture = {
+          active: true,
+          id: t.identifier,
+          startX: t.clientX,
+          startY: t.clientY,
+          lastStepX: t.clientX,
+          lastStepY: t.clientY,
+          startTime: performance.now(),
+          movedCellsX: 0,
+          movedCellsY: 0
+        };
+      }, { passive: false });
+
+      boardCanvas.addEventListener('touchmove', function (e) {
+        if (!touchGesture.active || state.status !== 'playing') return;
+        e.preventDefault();
+        var t = null;
+        for (var i = 0; i < e.changedTouches.length; i++) {
+          if (e.changedTouches[i].identifier === touchGesture.id) {
+            t = e.changedTouches[i];
+            break;
+          }
+        }
+        if (!t) return;
+
+        var stepX = Math.max(15, cellSize * 0.85);
+        var stepY = Math.max(15, cellSize * 0.75);
+
+        var dx = t.clientX - touchGesture.lastStepX;
+        if (Math.abs(dx) >= stepX) {
+          var dir = dx > 0 ? 1 : -1;
+          var steps = Math.floor(Math.abs(dx) / stepX);
+          for (var sx = 0; sx < steps; sx++) {
+            if (moveHorizontal(dir)) touchGesture.movedCellsX++;
+          }
+          touchGesture.lastStepX += dir * steps * stepX;
+        }
+
+        var dy = t.clientY - touchGesture.lastStepY;
+        if (dy >= stepY) {
+          var ySteps = Math.floor(dy / stepY);
+          for (var sy = 0; sy < ySteps; sy++) {
+            if (softDropStep()) touchGesture.movedCellsY++;
+          }
+          touchGesture.lastStepY += ySteps * stepY;
+        }
+      }, { passive: false });
+
+      boardCanvas.addEventListener('touchend', function (e) {
+        if (!touchGesture.active) return;
+        e.preventDefault();
+        var t = null;
+        for (var i = 0; i < e.changedTouches.length; i++) {
+          if (e.changedTouches[i].identifier === touchGesture.id) {
+            t = e.changedTouches[i];
+            break;
+          }
+        }
+        if (!t) return;
+
+        var totalElapsed = performance.now() - touchGesture.startTime;
+        var totalDx = t.clientX - touchGesture.startX;
+        var totalDy = t.clientY - touchGesture.startY;
+        var avgVelY = totalDy / Math.max(1, totalElapsed);
+
+        if (state.status === 'playing') {
+          if (totalDy > 42 && avgVelY > 0.65 && Math.abs(totalDy) > Math.abs(totalDx) * 1.2) {
+            hardDrop();
+          } else if (
+            Math.abs(totalDx) < 12 &&
+            Math.abs(totalDy) < 12 &&
+            totalElapsed < 220 &&
+            touchGesture.movedCellsX === 0 &&
+            touchGesture.movedCellsY === 0
+          ) {
+            rotateClockwise();
+          }
+        }
+        touchGesture.active = false;
+      }, { passive: false });
+
+      // Desktop Mouse Support on Board Canvas
+      var mouseDownState = null;
+      boardCanvas.addEventListener('mousedown', function (e) {
+        if (state.status !== 'playing') return;
+        audio.unlock();
+        mouseDownState = {
+          startX: e.clientX,
+          startY: e.clientY,
+          lastStepX: e.clientX,
+          lastStepY: e.clientY,
+          startTime: performance.now(),
+          moved: false
+        };
+      });
+
+      window.addEventListener('mousemove', function (e) {
+        if (!mouseDownState || state.status !== 'playing') return;
+        var stepX = Math.max(15, cellSize * 0.85);
+        var stepY = Math.max(15, cellSize * 0.75);
+
+        var dx = e.clientX - mouseDownState.lastStepX;
+        if (Math.abs(dx) >= stepX) {
+          var dir = dx > 0 ? 1 : -1;
+          moveHorizontal(dir);
+          mouseDownState.lastStepX += dir * stepX;
+          mouseDownState.moved = true;
+        }
+
+        var dy = e.clientY - mouseDownState.lastStepY;
+        if (dy >= stepY) {
+          softDropStep();
+          mouseDownState.lastStepY += stepY;
+          mouseDownState.moved = true;
+        }
+      });
+
+      window.addEventListener('mouseup', function (e) {
+        if (!mouseDownState) return;
+        var elapsed = performance.now() - mouseDownState.startTime;
+        var totalDx = e.clientX - mouseDownState.startX;
+        var totalDy = e.clientY - mouseDownState.startY;
+        var velY = totalDy / Math.max(1, elapsed);
+
+        if (state.status === 'playing') {
+          if (totalDy > 42 && velY > 0.65 && Math.abs(totalDy) > Math.abs(totalDx) * 1.2) {
+            hardDrop();
+          } else if (!mouseDownState.moved && Math.abs(totalDx) < 12 && Math.abs(totalDy) < 12 && elapsed < 250) {
+            rotateClockwise();
+          }
+        }
+        mouseDownState = null;
+      });
+
+      // Desktop Keyboard Support
+      window.addEventListener('keydown', function (e) {
+        if (e.code === 'KeyP') {
+          togglePause();
+          return;
+        }
+        if (state.status !== 'playing') return;
+        if (['ArrowLeft', 'ArrowRight', 'ArrowDown', 'ArrowUp', 'Space'].indexOf(e.code) !== -1) {
+          e.preventDefault();
+        }
+        switch (e.code) {
+          case 'ArrowLeft': moveHorizontal(-1); break;
+          case 'ArrowRight': moveHorizontal(1); break;
+          case 'ArrowDown': softDropStep(); break;
+          case 'ArrowUp':
+          case 'KeyX': rotateClockwise(); break;
+          case 'Space': hardDrop(); break;
+        }
+      });
+
+      /**
+       * ============================================================================
+       * 11. GAME LIFECYCLE & RELIABLE IPHONE TOUCH/CLICK BINDING (300ms Debounce)
+       * ============================================================================
+       */
+      function bindInstantButton(el, handler) {
+        if (!el) return;
+        var lastTrigger = 0;
+        var wrapped = function (e) {
+          if (e) {
+            e.preventDefault();
+            e.stopPropagation();
+          }
+          var now = Date.now();
+          if (now - lastTrigger < 300) return;
+          lastTrigger = now;
+          handler();
+        };
+        el.addEventListener('touchend', wrapped, { passive: false });
+        el.addEventListener('click', wrapped);
+      }
+
+      function startNewGame() {
+        audio.unlock();
+        stopStageClearVisuals();
+
+        state.grid = createEmptyGrid();
+        state.bag = [];
+        state.nextType = null;
+        state.score = 0;
+        state.lines = 0;
+        state.stage = 1;
+        state.combo = -1;
+        state.dropAccumulator = 0;
+        state.lockTimer = 0;
+        state.hitStopTimer = 0;
+        state.afterimages = [];
+        state.particles = [];
+        state.beams = [];
+        state.laserRows = [];
+        state.shockwaves = [];
+        cosmicParticles.length = 0;
+        cosmicShockwaves.length = 0;
+        state.status = 'playing';
+
+        document.getElementById('startOverlay').classList.add('hidden');
+        document.getElementById('pauseOverlay').classList.add('hidden');
+        document.getElementById('stageClearOverlay').classList.add('hidden');
+        document.getElementById('gameOverOverlay').classList.add('hidden');
+        document.getElementById('btnPause').textContent = '⏸';
+
+        resizePlayfield();
+        updateHud();
+        spawnPiece();
+        audio.startBgm(1);
+      }
+
+      function togglePause() {
+        var pauseBtn = document.getElementById('btnPause');
+        if (state.status === 'playing') {
+          state.status = 'paused';
+          if (pauseBtn) pauseBtn.textContent = '▶';
+          document.getElementById('pauseOverlay').classList.remove('hidden');
+        } else if (state.status === 'paused') {
+          state.status = 'playing';
+          state.lastTime = performance.now();
+          if (pauseBtn) pauseBtn.textContent = '⏸';
+          document.getElementById('pauseOverlay').classList.add('hidden');
+        }
+      }
+
+      bindInstantButton(document.getElementById('startCard'), startNewGame);
+      bindInstantButton(document.getElementById('btnStartGame'), startNewGame);
+      bindInstantButton(document.getElementById('btnPlayAgain'), startNewGame);
+      bindInstantButton(document.getElementById('btnRestartFromPause'), startNewGame);
+      bindInstantButton(document.getElementById('btnPause'), togglePause);
+      bindInstantButton(document.getElementById('btnResumeGame'), togglePause);
+
+      bindInstantButton(document.getElementById('btnMute'), function () {
+        var muted = audio.toggleMute();
+        document.getElementById('btnMute').textContent = muted ? '🔇' : '🔊';
+      });
+
+      window.addEventListener('resize', function () {
+        resizeBgCanvas();
+        resizePlayfield();
+      });
+
+      function bootGame() {
+        resizeBgCanvas();
+        state.grid = createEmptyGrid();
+        resizePlayfield();
+        updateHud();
+        state.lastTime = performance.now();
+        requestAnimationFrame(mainLoop);
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', bootGame);
+      } else {
+        bootGame();
+      }
+    })();
+  </script>
+</body>
+</html>
